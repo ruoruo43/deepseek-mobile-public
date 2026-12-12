@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useState } from 'react'
+import { create } from 'zustand'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import {
   checkGitHubRelease,
@@ -38,37 +38,48 @@ const packageMessages = {
   busy: 'githubUpdateBusy',
 } satisfies Record<string, TranslationKey>
 
+// Android 下载由 Activity 持有。退出面板再回来继续显示同一次下载和安装入口。
+type UpdateState = {
+  operation: 'check' | 'download' | 'install' | null
+  result: GitHubUpdateResult | null
+  apkReady: boolean
+  packageMessage: TranslationKey | null
+}
+const useUpdateState = create<UpdateState>(() => ({
+  operation: null,
+  result: null,
+  apkReady: false,
+  packageMessage: null,
+}))
+const setUpdate = useUpdateState.setState
+
 export const GitHubUpdates = ({ embedded = false }: { embedded?: boolean }) => {
   const t = useTranslate()
   const installed = document.querySelector<HTMLMetaElement>(
     'meta[name="application-version"]'
   )?.content
-  const [operation, setOperation] = useState<'check' | 'download' | 'install' | null>(null)
-  const [result, setResult] = useState<GitHubUpdateResult | null>(null)
-  const [apkReady, setApkReady] = useState(false)
-  const [packageMessage, setPackageMessage] = useState<TranslationKey | null>(null)
+  const { operation, result, apkReady, packageMessage } = useUpdateState()
   const release = result?.status === 'available' ? result : null
 
   const check = async () => {
-    setOperation('check')
-    setResult(null)
-    setApkReady(false)
-    setPackageMessage(null)
+    if (useUpdateState.getState().operation) {
+      return
+    }
+    setUpdate({ operation: 'check', result: null, apkReady: false, packageMessage: null })
     try {
-      setResult(parseGitHubUpdateResult(installed || null, await checkGitHubRelease()))
+      setUpdate({ result: parseGitHubUpdateResult(installed || null, await checkGitHubRelease()) })
     } catch {
-      setResult({ status: 'hostError' })
+      setUpdate({ result: { status: 'hostError' } })
     } finally {
-      setOperation(null)
+      setUpdate({ operation: null })
     }
   }
 
   const handlePackage = async () => {
-    if (!release?.downloadAvailable) {
+    if (!release?.downloadAvailable || useUpdateState.getState().operation) {
       return
     }
-    setOperation(apkReady ? 'install' : 'download')
-    setPackageMessage(null)
+    setUpdate({ operation: apkReady ? 'install' : 'download', packageMessage: null })
     try {
       const response = await (apkReady
         ? installGitHubUpdate(release.tag)
@@ -80,13 +91,15 @@ export const GitHubUpdates = ({ embedded = false }: { embedded?: boolean }) => {
               | undefined)
           : undefined
       if (status === 'ready' || status === 'downloadRequired') {
-        setApkReady(status === 'ready')
+        setUpdate({ apkReady: status === 'ready' })
       }
-      setPackageMessage(status ? packageMessages[status] : 'githubUpdateDownloadFailed')
+      setUpdate({ packageMessage: status ? packageMessages[status] : 'githubUpdateDownloadFailed' })
     } catch {
-      setPackageMessage(apkReady ? 'githubUpdateInstallFailed' : 'githubUpdateDownloadFailed')
+      setUpdate({
+        packageMessage: apkReady ? 'githubUpdateInstallFailed' : 'githubUpdateDownloadFailed',
+      })
     } finally {
-      setOperation(null)
+      setUpdate({ operation: null })
     }
   }
 

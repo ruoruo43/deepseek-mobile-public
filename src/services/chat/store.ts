@@ -13,7 +13,13 @@ import {
 } from '../attachments.js'
 import { useSettings, setPinnedSessionIds } from '../settings.js'
 import { buildSystemPrompt } from '../mobileTools.js'
-import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
+import {
+  appendBranch,
+  getVisibleMessages,
+  normalizeSession,
+  revealMessage,
+  selectVersion,
+} from './branches.js'
 import * as db from './db.js'
 import {
   clearAllDrafts,
@@ -79,6 +85,7 @@ type ChatState = {
   sessionSaveErrors: Record<string, boolean>
   /** null 表示新对话（欢迎页） */
   activeId: string | null
+  messageTarget?: { sessionId: string; messageId: string }
   /** 正在生成回复的会话 */
   streaming: Record<string, AbortController>
 }
@@ -155,7 +162,11 @@ const trimSessionCache = () => {
   }
 }
 
-const updateSession = (id: string, update: (session: Session) => Session) =>
+const updateSession = (
+  id: string,
+  update: (session: Session) => Session,
+  bookmarksChanged = false
+) =>
   set((state) => {
     const previous = Object.hasOwn(state.sessionCache, id) ? state.sessionCache[id] : undefined
     if (!previous) {
@@ -167,13 +178,14 @@ const updateSession = (id: string, update: (session: Session) => Session) =>
     }
     return {
       sessionCache: { ...state.sessionCache, [id]: session },
-      sessions: sameSummary(previous, session)
-        ? state.sessions
-        : sortSessions(
-            state.sessions.map((summary) =>
-              summary.id === id ? toSessionSummary(session) : summary
-            )
-          ),
+      sessions:
+        !bookmarksChanged && sameSummary(previous, session)
+          ? state.sessions
+          : sortSessions(
+              state.sessions.map((summary) =>
+                summary.id === id ? toSessionSummary(session) : summary
+              )
+            ),
     }
   })
 
@@ -251,6 +263,10 @@ export const bindChatPersistence = () => {
   const onVisibilityChange = () => {
     if (document.visibilityState === 'hidden') {
       save()
+    } else {
+      for (const flush of streamFlushes.values()) {
+        flush()
+      }
     }
   }
   document.addEventListener('visibilitychange', onVisibilityChange)
@@ -398,7 +414,9 @@ const waitForIdle = (sessionId?: string) =>
  * 替换历史对话：先写入暂存，成功后原子替换旧记录；写入为空即删除全部会话与附件。
  * 期间停止生成并禁止修改会话；失败时清除暂存，保留原有记录。
  */
-export const replaceHistory = async (write: () => Promise<void>): Promise<number> => {
+export const replaceHistory = async (
+  write: () => Promise<ReadonlySet<string>>
+): Promise<number> => {
   if (get().importingHistory) {
     throw new Error('History replacement is already in progress')
   }
@@ -415,8 +433,9 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     await waitForIdle()
     await db.clearStaging()
     let summaries: SessionSummary[]
+    let restoredPins: ReadonlySet<string>
     try {
-      await write()
+      restoredPins = await write()
       summaries = await db.commitStaging()
     } catch (error) {
       await db.clearStaging().catch(db.reportStorageError('clear unfinished history replacement'))
@@ -428,7 +447,8 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     clearAllDrafts()
     const remainingIds = new Set(summaries.map((session) => session.id))
     const pins = useSettings.getState().pinnedSessionIds.filter((id) => remainingIds.has(id))
-    setPinnedSessionIds(pins)
+    // 旧版归档没有可靠的置顶信息，同时保留本机同 ID 的置顶。
+    setPinnedSessionIds([...new Set([...pins, ...restoredPins])])
     set({
       ready: true,
       initError: false,
@@ -437,6 +457,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
       sessionLoadErrors: {},
       sessionSaveErrors: {},
       activeId: null,
+      messageTarget: undefined,
     })
     return summaries.length
   } finally {
@@ -454,18 +475,60 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
 
 export const newChat = () => {
   if (!get().importingHistory) {
-    set({ activeId: null })
+    set({ activeId: null, messageTarget: undefined })
     trimSessionCache()
   }
 }
 
-export const selectSession = (id: string) => {
-  if (!get().importingHistory && get().sessions.some((session) => session.id === id)) {
-    touchSession(id)
-    set({ activeId: id })
-    void ensureSessionLoaded(id)
-    trimSessionCache()
+export const selectSession = (id: string, messageId?: string) => {
+  if (get().importingHistory || !get().sessions.some((session) => session.id === id)) {
+    return
   }
+  touchSession(id)
+  const target = messageId ? { sessionId: id, messageId } : undefined
+  set({ activeId: id, messageTarget: target })
+  void ensureSessionLoaded(id).then(() => {
+    if (!target || get().activeId !== id || get().messageTarget !== target) {
+      return
+    }
+    const session = getSession(id)
+    if (!session || getStreamController(id) || get().importingHistory || deletingSessions.has(id)) {
+      return
+    }
+    const revealed = revealMessage(session, target.messageId)
+    if (revealed !== session) {
+      updateSession(id, () => revealed)
+      persist(id)
+    }
+  })
+  trimSessionCache()
+}
+
+export const toggleReplyBookmark = (sessionId: string, messageId: string) => {
+  if (get().importingHistory || deletingSessions.has(sessionId)) {
+    return
+  }
+  const session = getSession(sessionId)
+  const reply = session?.messages.find((item) => item.id === messageId)
+  if (
+    !reply ||
+    reply.role !== 'assistant' ||
+    reply.status === 'streaming' ||
+    reply.status === 'pending'
+  ) {
+    return
+  }
+  updateSession(
+    sessionId,
+    (current) => ({
+      ...current,
+      messages: current.messages.map((item) =>
+        item === reply ? { ...reply, bookmarked: !reply.bookmarked } : item
+      ),
+    }),
+    true
+  )
+  persist(sessionId)
 }
 
 export const renameSession = (id: string, title: string) => {
@@ -537,6 +600,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
         Object.entries(state.sessionSaveErrors).filter(([key]) => key !== id)
       ),
       activeId: state.activeId === id ? null : state.activeId,
+      messageTarget: state.messageTarget?.sessionId === id ? undefined : state.messageTarget,
     }))
     return true
   } catch (error) {
@@ -841,6 +905,13 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
  *   失败静默跳过，该附件不进入本次请求，下次发送时再试。
  */
 const prepareFiles = async (sessionId: string, request: Request, signal: AbortSignal) => {
+  throwIfAborted(signal)
+  if (
+    !request.question.files.length &&
+    !request.history.some((message) => message.role === 'user' && message.files.length)
+  ) {
+    return request
+  }
   const epoch = historyEpoch
   // 服务端判定 file_id 失效时会清掉会话里的 serverId，先用最新消息替换请求快照，
   // 否则快照里仍是旧 id，补传会直接复用它。
@@ -901,15 +972,9 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
     }
   }
 
-  // 用补齐后的会话重新取历史与提问，保证请求里都是 serverId
-  const session = getSession(sessionId)
-  const resolve = <T extends Message>(message: T): T =>
-    (session?.messages.find((m) => m.id === message.id) as T | undefined) ?? message
-  return {
-    history: request.history.map(resolve),
-    question: resolve(request.question),
-    prefix: request.prefix,
-  }
+  // 按 ID 线性合并补传结果，避免对每条历史消息重复查找整个会话。
+  throwIfAborted(signal)
+  return refreshRequest(sessionId, request)
 }
 
 /** 本次请求实际会用到的服务端 file_id */
@@ -1004,10 +1069,27 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
   let reply = initial
   let frame = 0
+  let checkpoint: ReturnType<typeof setTimeout> | undefined
+  let rendered = initial
   const flush = () => {
     cancelAnimationFrame(frame)
     frame = 0
+    if (rendered === reply) {
+      return
+    }
     updateReply(sessionId, reply)
+    rendered = reply
+  }
+  // 长回复定期写入本机。后台暂停绘制时也能保存已收到的部分。
+  const scheduleCheckpoint = () => {
+    if (checkpoint !== undefined) {
+      return
+    }
+    checkpoint = setTimeout(() => {
+      checkpoint = undefined
+      flush()
+      persist(sessionId)
+    }, 5_000)
   }
   streamFlushes.set(sessionId, flush)
 
@@ -1029,6 +1111,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           throw new ApiError('protocol', { key: 'imageRequiresFlash' })
         }
         const prepared = await prepareFiles(sessionId, request, controller.signal)
+        throwIfAborted(controller.signal)
         preparing = false
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         const latestReminder = flash
@@ -1036,9 +1119,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             ? prepared.prefix.latestReminder
             : createLatestReminder(useSettings.getState())
           : undefined
-        reply = { ...reply, latestReminder }
-        updateReply(sessionId, reply)
-        persist(sessionId)
+        if (latestReminder !== reply.latestReminder) {
+          reply = { ...reply, latestReminder }
+          flush()
+          persist(sessionId)
+        }
         const messages = toRequestMessages(
           prepared.history,
           prepared.question,
@@ -1079,10 +1164,13 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
             titleRequests.delete(controller)
           }
-          reply = applyEvent(reply, event, Date.now(), blockIndexes)
-          if (document.visibilityState === 'hidden') {
-            flush()
-          } else {
+          const next = applyEvent(reply, event, Date.now(), blockIndexes)
+          if (next === reply) {
+            continue
+          }
+          reply = next
+          scheduleCheckpoint()
+          if (document.visibilityState !== 'hidden') {
             frame ||= requestAnimationFrame(flush)
           }
         }
@@ -1137,6 +1225,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   } finally {
     titleRequests.delete(controller)
     streamFlushes.delete(sessionId)
+    clearTimeout(checkpoint)
     cancelAnimationFrame(frame)
     updateReply(sessionId, reply)
     set((state) => ({

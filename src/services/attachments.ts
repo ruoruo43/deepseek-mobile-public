@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { LinkedMessage, TranslationMessage } from '../i18n/index.js'
 import { getAbortReason, throwIfAborted } from '../utils/abort.js'
 import { isUploadImageOversized } from '../utils/resizeUploadImage.js'
-import { uploadFile } from './api/client.js'
+import { ApiError, uploadFile } from './api/client.js'
 import { classifyApiError, getUploadErrorInfo, isRetryableApiError } from './api/errors.js'
 import type { FilePurpose } from './api/types.js'
 import { loadFile } from './chat/db.js'
@@ -66,6 +66,9 @@ export const validateFiles = (files: File[], currentCount: number): TranslationM
  * 服务端原文多为英文且较长，不直接展示。
  */
 export const describeUploadError = (error: unknown): TranslationMessage => {
+  if (error instanceof ApiError && error.localMessage?.key === 'invalidUpload') {
+    return error.localMessage
+  }
   if (classifyApiError(error) === 'serverBusy') {
     return { key: 'uploadServerBusy' }
   }
@@ -183,13 +186,12 @@ export const uploadAttachment = (
   setTask(id, { status: 'uploading' })
   const promise = enqueueUpload(apiKey, blob, name, isImage, controller.signal)
     .then((serverId) => {
+      throwIfAborted(controller.signal)
       setTask(id, { status: 'done', serverId })
       return serverId
     })
     .catch((error: unknown) => {
-      if (controller.signal.aborted) {
-        setTask(id, null)
-      } else {
+      if (!controller.signal.aborted) {
         setTask(id, {
           status: 'error',
           error: describeUploadError(error),
@@ -204,14 +206,28 @@ export const uploadAttachment = (
       }
       throw error
     })
-    .finally(() => pending.delete(id))
+    .finally(() => {
+      if (pending.get(id)?.controller === controller) {
+        pending.delete(id)
+      }
+    })
   pending.set(id, { promise, controller })
   return promise
 }
 
 export const cancelUpload = (id: string) => {
   pending.get(id)?.controller.abort()
+  pending.delete(id)
   setTask(id, null)
+}
+
+/** 历史被替换后，导入的附件 ID 不能命中旧会话的服务器文件。 */
+export const resetUploads = () => {
+  for (const task of pending.values()) {
+    task.controller.abort()
+  }
+  pending.clear()
+  useUploads.setState({ tasks: {} })
 }
 
 /** 检查旧图片的 file_id。超限返回 null 以触发补传，无法读取原件时保留原 ID。 */

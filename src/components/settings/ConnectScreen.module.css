@@ -1,149 +1,178 @@
 .page {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   box-sizing: border-box;
-  place-items: center;
   height: 100dvh;
-  padding: 22px var(--ds-app-gutter);
   overflow: auto;
+  padding: 0 clamp(18px, 7vw, 40px) env(safe-area-inset-bottom);
+  background: var(--ds-app-canvas);
   color: var(--dsw-alias-label-primary);
-  background:
-    radial-gradient(ellipse at 10% 0%, var(--ds-app-tint) 0, transparent 65%), var(--ds-app-canvas);
 }
 
 .card {
-  box-sizing: border-box;
-  display: grid;
-  width: min(100%, 420px);
-  overflow: hidden;
-  background: var(--ds-app-panel);
-  border: 1px solid var(--ds-app-line);
-  border-radius: 28px;
-  box-shadow: var(--ds-app-shadow);
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  width: min(100%, 400px);
 }
 
 .identity {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
-  padding: clamp(18px, 6vw, 29px);
-  background: var(--ds-app-hero);
-  color: var(--ds-app-hero-text);
+  margin-top: auto;
+  text-align: center;
+  padding: 22px 0 clamp(32px, 6dvh, 64px);
 }
 
 .identity .mark {
-  width: 58px;
-  height: 58px;
-  border-radius: 18px;
-  background-color: var(--ds-app-hero-mark);
+  width: 90px;
+  height: 90px;
 }
 
 .identity h1 {
-  margin: 0 0 5px;
-  font-size: clamp(23px, 6.8vw, 32px);
-  font-weight: 720;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  margin: 6px 0 10px;
+  font-size: clamp(26px, 7.2vw, 32px);
+  font-weight: 670;
+  line-height: 1.25;
 }
 
 .description {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #e1edff;
-}
-
-.fields {
-  display: grid;
-  gap: 11px;
-  padding: clamp(17px, 5.5vw, 27px);
-}
-
-.card label {
-  font-size: 14px;
-  font-weight: 630;
-}
-
-.card input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 53px;
-  padding: 12px 14px;
-  font: inherit;
-  color: inherit;
-  background: var(--dsw-specific-login-input);
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
-}
-
-.card input::placeholder {
-  color: var(--dsw-alias-label-tertiary);
-}
-.fields button {
-  min-height: 49px;
-}
-.error {
-  margin: 0;
-  color: var(--dsw-alias-state-error-primary);
-  font-size: 14px;
-}
-
-.note {
-  margin: 2px 0 0;
-  font-size: 13px;
+  font-size: 0.9rem;
   line-height: 1.6;
   color: var(--dsw-alias-label-secondary);
 }
 
-.note a {
+.fields {
+  display: grid;
+  gap: 14px;
+  margin-bottom: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.keyLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-inline: 3px;
+}
+
+.keyLabel label {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.keyLabel a {
   color: var(--dsw-alias-brand-text);
-  text-underline-offset: 3px;
-  white-space: nowrap;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 1rem;
+  color: inherit;
+  background: var(--dsw-specific-login-input);
+  border: 1px solid transparent;
+  border-radius: 16px;
+}
+
+.fields input:focus {
+  outline: none;
+  border-color: var(--ds-app-accent);
+  background: var(--ds-app-panel);
+}
+
+.fields input::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.fields button {
+  min-height: 50px;
+  border-radius: 16px;
+  font-size: 1rem;
+}
+
+.error,
+.note {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.note {
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .footer {
   display: flex;
+  align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  justify-content: space-between;
-  padding: 4px 11px;
-  border-top: 1px solid var(--ds-app-line);
-  background: var(--ds-app-canvas);
+  gap: 4px clamp(8px, 5vw, 20px);
+  margin: 40px 0 20px;
 }
 
 .footer button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   min-height: 44px;
-  padding-inline: 10px;
+  padding-inline: 8px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: transparent;
-  color: var(--dsw-alias-brand-text);
-  font: inherit;
-  font-size: 13px;
+  color: var(--dsw-alias-label-secondary);
+  font: 500 0.9rem/1.4 var(--dsw-font-family);
   cursor: pointer;
 }
 
+.footer button svg {
+  color: var(--dsw-alias-brand-text);
+}
+
 .footer button:active {
-  background: var(--ds-app-accent-soft);
+  background: var(--ds-app-soft);
 }
 
 .updateDialog {
   width: 440px;
 }
 
-@media (max-height: 430px) {
-  .page {
-    place-items: start center;
-    padding: 14px;
-  }
+@media (max-height: 480px) {
   .identity {
-    gap: 9px;
-    padding: 12px 14px;
+    padding: 14px 0 18px;
+    flex-direction: row;
+    gap: 10px;
+    text-align: start;
   }
+
   .identity .mark {
-    width: 40px;
-    height: 40px;
-    border-radius: 11px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .identity h1 {
+    font-size: 1.25rem;
+    margin: 0;
+  }
+
+  .description {
+    font-size: 0.8rem;
+  }
+
+  .footer {
+    margin: 16px 0;
   }
 }

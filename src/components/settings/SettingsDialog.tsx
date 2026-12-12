@@ -20,6 +20,9 @@ import {
   importHistory,
 } from '../../services/chat/backup.js'
 import { useIsMobile } from '../../app/viewport.js'
+import { parseAccountBalance, type AccountBalance } from '../../services/api/balance.js'
+import { queryBalance } from '../../services/api/client.js'
+import { requestDeadline } from '../../services/api/deadline.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { androidApp, saveAndroidFile } from '../../services/android.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
@@ -171,8 +174,15 @@ const SettingsContent = ({
   const connection = (
     <>
       <ApiKeyField editor={apiKeyEditor} />
-      {apiKeyEditor.apiKey ? (
-        <SettingCell label={t('apiKeySaved')} status={null} action={<ModelConnectionButton />} />
+      {apiKeyEditor.apiKey && !apiKeyEditor.showInput ? (
+        <>
+          <SettingCell
+            label={t('settingsConnectionPage')}
+            status={null}
+            action={<ModelConnectionButton />}
+          />
+          {androidApp ? <BalanceSetting apiKey={apiKeyEditor.apiKey} /> : null}
+        </>
       ) : null}
     </>
   )
@@ -588,6 +598,68 @@ const errorStatus = (key: TranslationKey, error: unknown): Status => ({
     : { params: { message: error instanceof Error ? error.message : String(error) } }),
   error: true,
 })
+
+const BalanceSetting = ({ apiKey }: { apiKey: string }) => {
+  const t = useTranslate()
+  const [balance, setBalance] = useState<AccountBalance | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const task = useRef<AbortController | null>(null)
+  useEffect(() => {
+    setBalance(null)
+    setFailed(false)
+    return () => task.current?.abort()
+  }, [apiKey])
+
+  const check = async () => {
+    if (task.current) {
+      return
+    }
+    const controller = new AbortController()
+    task.current = controller
+    const deadline = requestDeadline(controller.signal, 15_000)
+    setBusy(true)
+    setFailed(false)
+    try {
+      const result = parseAccountBalance(await queryBalance(apiKey, deadline.signal))
+      if (!controller.signal.aborted && useSettings.getState().apiKey === apiKey) {
+        setBalance(result)
+        setFailed(!result)
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        setFailed(true)
+      }
+    } finally {
+      deadline.dispose()
+      if (task.current === controller) {
+        task.current = null
+        setBusy(false)
+      }
+    }
+  }
+  const amounts = balance?.balances.map(({ currency, total }) => `${currency} ${total}`).join(' · ')
+  return (
+    <SettingCell
+      label={t('apiBalance')}
+      description={
+        balance?.available === false ? `${amounts} · ${t('balanceUnavailable')}` : amounts
+      }
+      status={failed ? { key: 'balanceFailed', error: true } : null}
+      action={
+        <Button
+          className={styles.cellButton}
+          variant="outlined"
+          size="m"
+          disabled={busy}
+          onClick={() => void check()}
+        >
+          {t(busy ? 'balanceChecking' : 'balanceCheck')}
+        </Button>
+      }
+    />
+  )
+}
 
 const SettingCell = ({
   label,

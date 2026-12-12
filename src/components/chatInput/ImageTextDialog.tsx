@@ -23,9 +23,9 @@ export function ImageTextDialog({
 }) {
   const t = useTranslate()
   const [busy, setBusy] = useState(false)
-  const [text, setText] = useState('')
+  const [text, setText] = useState<string | null>(null)
   const [error, setError] = useState<TranslationKey | null>(null)
-  const output = text.trim()
+  const output = text?.trim() ?? ''
 
   const choose = async () => {
     setBusy(true)
@@ -36,7 +36,7 @@ export function ImageTextDialog({
         setText(result.text)
       } else if (result.status !== 'cancelled') {
         if (result.status !== 'busy') {
-          setText('')
+          setText(null)
         }
         setError(errors[result.status])
       }
@@ -100,7 +100,7 @@ export function ImageTextDialog({
           {t(error)}
         </p>
       ) : null}
-      {text ? (
+      {text !== null ? (
         <label className={styles.field}>
           <span>{t('imageTextResult')}</span>
           <textarea

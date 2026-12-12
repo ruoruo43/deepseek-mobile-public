@@ -1,7 +1,7 @@
 .panel {
   margin-block: 12px 16px;
   padding: 16px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0;
   border-radius: 18px;
   background: var(--dsw-alias-bg-layer-2);
 }

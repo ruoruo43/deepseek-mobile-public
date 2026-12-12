@@ -55,6 +55,7 @@ export type ChatMessage = {
   parent_id: number | null
   role: ChatRole
   status: ChatMessageStatus
+  bookmarked?: boolean
   thinking_enabled: boolean
   search_enabled: boolean
   /** 沿分支累计的上下文 token */

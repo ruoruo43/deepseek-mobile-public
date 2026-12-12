@@ -43,7 +43,7 @@
 :global([data-ds-android]) .bubble {
   max-width: min(86%, 40rem);
   padding: 12px 15px;
-  border-radius: 18px 18px 4px 18px;
+  border-radius: 20px 20px 6px 20px;
   line-height: 1.6;
 }
 

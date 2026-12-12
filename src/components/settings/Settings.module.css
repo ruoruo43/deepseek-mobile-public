@@ -546,8 +546,8 @@
 
 @media (max-width: 767px) {
   .dialog.mobileDialog {
-    --modal-title-size: 1.25rem;
-    --modal-title-weight: 660;
+    --modal-title-size: 1.125rem;
+    --modal-title-weight: 650;
     align-self: flex-start;
     width: 100%;
     max-width: none;
@@ -556,39 +556,46 @@
     margin: 0;
     padding: 0;
     border-radius: 0;
-    background: var(--ds-app-canvas);
+    background: var(--ds-app-soft);
     box-shadow: none;
   }
 
   .mobileHeader {
+    position: relative;
     flex-shrink: 0;
-    min-height: 56px;
+    min-height: 58px;
     box-sizing: border-box;
     margin: 0;
-    padding: 6px var(--ds-app-gutter);
-    background: var(--ds-app-canvas);
+    padding: 7px var(--ds-app-gutter);
+  }
+
+  .mobileHeader > div {
+    width: 100%;
   }
 
   .mobileTitle {
     display: flex;
+    justify-content: center;
     align-items: center;
-    gap: 10px;
-    line-height: 1.3;
+    padding-inline: 42px;
+    text-align: center;
+    line-height: 1.4;
   }
 
   .mobileTitle > span:focus {
     outline: none;
   }
 
-  .mobileHeader > button {
-    flex-shrink: 0;
-    min-width: 44px;
-    min-height: 44px;
+  .mobileDialog .mobileHeader > button,
+  .mobileDialog .settingsBack {
+    position: absolute;
+    inset-inline-start: max(6px, calc(var(--ds-app-gutter) - 6px));
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
     margin: 0;
-  }
-
-  .settingsBack {
-    flex-shrink: 0;
+    background: var(--ds-app-panel);
   }
 
   .settingsBack svg {
@@ -600,7 +607,7 @@
     max-width: 560px;
     box-sizing: border-box;
     margin: 0 auto;
-    padding: 20px var(--ds-app-gutter) calc(16px + env(safe-area-inset-bottom));
+    padding: 18px var(--ds-app-gutter) calc(24px + env(safe-area-inset-bottom));
     scrollbar-width: thin;
   }
 
@@ -609,50 +616,46 @@
   }
 
   .settingsGroup + .settingsGroup {
-    margin-top: 24px;
+    margin-top: 28px;
   }
 
   .settingsGroup h2 {
-    margin: 0 0 9px 3px;
-    color: var(--dsw-alias-label-secondary);
-    font-size: 0.875rem;
-    font-weight: 620;
-    line-height: 1.4;
+    margin: 0 0 10px 13px;
+    color: var(--dsw-alias-label-tertiary);
+    font-size: 0.86rem;
+    font-weight: 500;
+    line-height: 1.35;
   }
 
   .settingsRows {
-    border: 1px solid var(--ds-app-line);
-    border-radius: 14px;
+    border-radius: 20px;
     background: var(--ds-app-panel);
   }
 
   .settingsRow {
     display: flex;
+    position: relative;
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 63px;
-    padding: 10px 13px 10px 11px;
+    min-height: 62px;
+    padding: 12px 15px 12px 16px;
     border: 0;
+    border-radius: 18px;
     background: transparent;
     color: var(--dsw-alias-label-primary);
-    font: inherit;
-    font-size: 1rem;
-    line-height: 1.35;
+    font: 500 1rem/1.4 var(--dsw-font-family);
     text-align: start;
     cursor: pointer;
   }
 
-  .settingsRow + .settingsRow {
-    border-top: 1px solid var(--ds-app-line);
-  }
-
-  .settingsRow:first-child {
-    border-radius: 13px 13px 0 0;
-  }
-
-  .settingsRow:last-child {
-    border-radius: 0 0 13px 13px;
+  .settingsRow + .settingsRow::before {
+    content: '';
+    position: absolute;
+    inset: 0 15px auto 52px;
+    height: 1px;
+    background: var(--ds-app-line);
+    transform: scaleY(0.5);
   }
 
   .settingsRow:active {
@@ -661,39 +664,49 @@
 
   .settingsRowIcon {
     display: grid;
-    flex: 0 0 34px;
     place-items: center;
-    height: 34px;
-    border-radius: 9px;
-    background: var(--ds-app-accent-soft);
-    color: var(--dsw-alias-brand-text);
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .settingsRowIcon svg {
+    width: 21px;
+    height: 21px;
   }
 
   .settingsRowText {
-    display: grid;
-    flex: 1 1 0;
-    gap: 3px;
+    display: flex;
+    flex: 1;
     min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2px 9px;
     overflow-wrap: anywhere;
   }
 
   .settingsRowText small {
-    color: var(--dsw-alias-label-secondary);
-    font-size: 0.8125rem;
+    color: var(--dsw-alias-label-tertiary);
+    font-size: 0.86rem;
+    font-weight: 400;
   }
 
   .settingsRow > svg {
     flex-shrink: 0;
-    color: var(--dsw-alias-label-secondary);
+    color: var(--dsw-alias-label-tertiary);
   }
 
   .mobileDialog .cell {
-    min-height: 68px;
-    padding: 16px 2px;
+    min-height: 64px;
+    padding: 14px clamp(10px, 3.9vw, 18px);
+    border-radius: 16px;
+    background: var(--ds-app-panel);
   }
 
   .mobileDialog .cell + .cell {
-    border-top: 1px solid var(--ds-app-line);
+    margin-top: 10px;
     box-shadow: none;
   }
 
@@ -748,5 +761,26 @@
     white-space: normal;
     overflow-wrap: anywhere;
     max-width: 100%;
+  }
+}
+
+@media (max-width: 767px) {
+  .mobileDialog .cell button {
+    min-height: 44px;
+  }
+
+  .mobileDialog .label,
+  .mobileDialog .apiKey {
+    font-size: 0.94rem;
+  }
+
+  .mobileDialog .apiKeySaved,
+  .mobileDialog .apiKeyInput {
+    border-radius: 14px;
+    margin-top: 10px;
+  }
+
+  .mobileDialog .apiKeySaved button {
+    min-width: 44px;
   }
 }

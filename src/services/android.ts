@@ -9,7 +9,9 @@ type Method =
   | 'github.release.download'
   | 'github.release.install'
   | 'ocr.pick'
+  | 'appearance.theme'
   | 'appearance.textZoom'
+  | 'appearance.restoreZoom'
   | 'share.text'
   | 'export.pick'
   | 'export.chunk'
@@ -110,6 +112,11 @@ export const checkGitHubRelease = () => callAndroid('github.release.check')
 export const downloadGitHubUpdate = (tag: string) => callAndroid('github.release.download', tag)
 
 export const installGitHubUpdate = (tag: string) => callAndroid('github.release.install', tag)
+
+export const setAndroidTheme = (theme: 'dark' | 'light') => callAndroid('appearance.theme', theme)
+
+export const restoreAndroidTextZoom = (legacyPercent: number) =>
+  callAndroid('appearance.restoreZoom', String(legacyPercent))
 
 export const setAndroidTextZoom = (percent: number) =>
   callAndroid('appearance.textZoom', String(percent))

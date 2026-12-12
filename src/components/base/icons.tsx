@@ -9,6 +9,20 @@ export const IconCheckOutline16 = () => (
   </svg>
 )
 
+export const IconPin = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m15 3 6 6m-1-1-5 5-.3 4.4L6.6 9.3 11 9l5-5m-5.3 9.3L4 20" />
+  </svg>
+)
+
+export const IconBookmark = ({ filled = false }: { filled?: boolean }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'}
+    stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 3.5h10a2 2 0 0 1 2 2V21l-7-4.5L5 21V5.5a2 2 0 0 1 2-2Z" />
+  </svg>
+)
+
 export const IconChevronDownOutline14 = () => (
   <svg width={14} height={14} viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path

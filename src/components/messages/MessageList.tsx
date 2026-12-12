@@ -3,7 +3,7 @@ import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { androidApp } from '../../services/android.js'
 import { buildMessageVersions, type MessageVersions } from '../../services/chat/branches.js'
-import { selectMessageVersion } from '../../services/chat/store.js'
+import { selectMessageVersion, useChatStore } from '../../services/chat/store.js'
 import type { Session } from '../../services/chat/types.js'
 import { Button } from '../base/Button.js'
 import { IconChevronDownOutline14 } from '../base/icons.js'
@@ -50,19 +50,22 @@ export const MessageList = ({
   const t = useTranslate()
   const isMobile = useIsMobile()
   const mobileLatest = androidApp && isMobile
+  const historyTarget = useChatStore((state) => state.messageTarget)
+  const activeTarget = historyTarget?.sessionId === session.id ? historyTarget : undefined
   const [showLatest, setShowLatest] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const stickyRef = useRef(true)
   const scrollTopRef = useRef(0)
   const restoreScrollRef = useRef<{ messageId: string; top: number } | null>(null)
+  // 同一会话的版本树只在追加消息时增长。正文流和切换分支不改变兄弟关系。
   const [previousVersions, setPreviousVersions] = useState(() =>
     buildMessageVersions(session, new Map())
   )
-  const versions = useMemo(
-    () => buildMessageVersions(session, previousVersions),
-    [session, previousVersions]
-  )
+  const versions =
+    previousVersions.size === session.messages.length
+      ? previousVersions
+      : buildMessageVersions(session, previousVersions)
   if (versions !== previousVersions) {
     setPreviousVersions(versions)
   }
@@ -127,21 +130,28 @@ export const MessageList = ({
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current
-    if (!jump || !scroll) {
+    const target = activeTarget ?? jump
+    if (!target || !scroll) {
       return
     }
-    const question = scroll.querySelector<HTMLElement>(
-      `[data-question-id="${CSS.escape(jump.messageId)}"]`
+    const escaped = CSS.escape(target.messageId)
+    const item = scroll.querySelector<HTMLElement>(
+      `[data-question-id="${escaped}"],[data-answer-id="${escaped}"]`
     )
-    if (!question) {
+    if (!item) {
       return
     }
     stickyRef.current = false
-    scroll.scrollTop +=
-      question.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12
+    scroll.scrollTop += item.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12
     scrollTopRef.current = scroll.scrollTop
     updateLatestButton()
-  }, [jump, updateLatestButton])
+    if (activeTarget) {
+      item.animate?.([{ opacity: 0.55 }, { opacity: 1 }], {
+        duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240,
+      })
+      useChatStore.setState({ messageTarget: undefined })
+    }
+  }, [activeTarget, jump, lastMessageId, updateLatestButton])
 
   const selectVersion = useCallback(
     (messageId: string, anchorTop: number) => {

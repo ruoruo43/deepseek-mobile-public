@@ -2,6 +2,7 @@ import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { resizeUploadImage } from '../../utils/resizeUploadImage.js'
 import { parseAvailableModels, type AvailableModel } from '../mobileTools.js'
 import { readMessageEvent } from './parseEvent.js'
+import { requestDeadline } from './deadline.js'
 import { readServerSentEvents } from './sse.js'
 import type {
   ApiErrorBody,
@@ -56,7 +57,7 @@ const readErrorResponse = async (
   fallback = response.statusText
 ): Promise<ApiError> => {
   const text = await response.text().catch(() => '')
-  let message = text || fallback
+  let message = text.trim().startsWith('<') ? fallback : text || fallback
   try {
     const body: unknown = JSON.parse(text)
     if (isErrorBody(body)) {
@@ -87,6 +88,17 @@ export const request = async (url: string, init: RequestInit): Promise<Response>
     throw await readErrorResponse(response)
   }
   return response
+}
+
+/** 由设置页主动查询，响应只在本次打开的页面内使用。 */
+export const queryBalance = async (apiKey: string, signal: AbortSignal): Promise<unknown> => {
+  const response = await request(`${API_ORIGIN}/user/balance`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${apiKey}` },
+    signal,
+    cache: 'no-store',
+  })
+  return response.json()
 }
 
 const anthropicHeaders = (apiKey: string, beta: boolean): Record<string, string> => ({
@@ -128,19 +140,29 @@ export const uploadFile = async (
     form.append('purpose', purpose)
   }
   form.append('file', purpose === null ? await resizeUploadImage(file, signal) : file)
-  const response = await request(`${ANTHROPIC_BASE_URL}/files`, {
-    method: 'POST',
-    headers: anthropicHeaders(apiKey, true),
-    body: form,
-    signal,
-  })
-  return (await response.json()) as FileObject
+  const deadline = requestDeadline(signal, 180_000)
+  try {
+    const response = await request(`${ANTHROPIC_BASE_URL}/files`, {
+      method: 'POST',
+      headers: anthropicHeaders(apiKey, true),
+      body: form,
+      signal: deadline.signal,
+    })
+    const file = (await response.json()) as FileObject
+    if (typeof file?.id !== 'string' || !file.id.trim()) {
+      throw new ApiError('protocol', { key: 'invalidUpload' })
+    }
+    return file
+  } finally {
+    deadline.dispose()
+  }
 }
 
 /** DELETE /anthropic/v1/files/{file_id} */
 export const deleteFile = async (apiKey: string, fileId: string): Promise<void> => {
   await request(`${ANTHROPIC_BASE_URL}/files/${encodeURIComponent(fileId)}`, {
     method: 'DELETE',
+    signal: AbortSignal.timeout(20_000),
     headers: anthropicHeaders(apiKey, true),
   })
 }
@@ -170,6 +192,31 @@ export async function* streamMessage(
   ) {
     throw new ApiError('protocol', { key: 'imageRequiresFlash' })
   }
+  const deadline = requestDeadline(signal, 90_000)
+  try {
+    yield* receiveMessage(apiKey, body, deadline.signal, deadline.refresh)
+  } catch (error) {
+    if (signal.aborted) {
+      throw signal.reason
+    }
+    if (deadline.signal.aborted) {
+      throw new ApiError('interrupted', { key: 'replyTimedOut' })
+    }
+    if (error instanceof TypeError) {
+      throw new ApiError('network', '')
+    }
+    throw error
+  } finally {
+    deadline.dispose()
+  }
+}
+
+async function* receiveMessage(
+  apiKey: string,
+  body: CreateMessageRequest,
+  signal: AbortSignal,
+  refresh: () => void
+): AsyncGenerator<MessageStreamEvent> {
   const response = await request(`${ANTHROPIC_BASE_URL}/messages`, {
     method: 'POST',
     headers: {
@@ -180,11 +227,16 @@ export async function* streamMessage(
     body: JSON.stringify({ ...body, stream: true }),
     signal,
   })
+  refresh()
   const contentType = response.headers.get('Content-Type') ?? ''
   if (!response.body || !contentType.includes('text/event-stream')) {
     throw await readErrorResponse(response, 'protocol', '')
   }
-  for await (const { event: eventName, data } of readServerSentEvents(response.body, signal)) {
+  for await (const { event: eventName, data } of readServerSentEvents(
+    response.body,
+    signal,
+    refresh
+  )) {
     let payload: unknown
     try {
       payload = JSON.parse(data)
@@ -208,6 +260,5 @@ export async function* streamMessage(
       return
     }
   }
-  // 服务端没有提供错误内容时保持为空，不推测断流原因。
-  throw new ApiError('interrupted', '')
+  throw new ApiError('interrupted', { key: 'replyInterrupted' })
 }

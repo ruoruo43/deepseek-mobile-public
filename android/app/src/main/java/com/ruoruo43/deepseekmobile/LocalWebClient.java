@@ -1,7 +1,9 @@
 package com.ruoruo43.deepseekmobile;
 
 import android.content.res.AssetManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -59,9 +61,21 @@ final class LocalWebClient extends WebViewClient {
     }
 
     @Override
+    public void onPageStarted(WebView view, String url, Bitmap favicon) {
+        super.onPageStarted(view, url, favicon);
+        activity.disconnectPage();
+    }
+
+    @Override
     public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
         if (START_URL.equals(url)) activity.connectPage();
+    }
+
+    @Override
+    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        activity.rendererStopped(view);
+        return true;
     }
 
     private WebResourceResponse localAsset(WebResourceRequest request) {

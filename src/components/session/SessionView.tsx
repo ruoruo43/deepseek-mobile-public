@@ -28,6 +28,11 @@ export const SessionView = ({
   const questions = messages.filter((message) => message.role === 'user')
   const [outlineOpen, setOutlineOpen] = useState(false)
   const [jump, setJump] = useState<{ messageId: string } | null>(null)
+  useEffect(() => {
+    if (jump) {
+      setJump(null)
+    }
+  }, [jump])
   const outlineTrigger = useRef<HTMLButtonElement | null>(null)
 
   const openOutline: MouseEventHandler<HTMLButtonElement> = (event) => {

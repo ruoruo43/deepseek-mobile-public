@@ -76,6 +76,8 @@ export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
+  /** 本地收藏标记，随会话保存，不随请求发给模型。 */
+  bookmarked?: boolean
   createdAt: number
   /** 未记录模型时为 null，续写使用当前默认模型。 */
   model: ChatModel | null
@@ -121,10 +123,16 @@ export type Session = {
 }
 
 /** 会话列表元数据；消息只在打开会话时加载。 */
-export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'>
+export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'> & {
+  hasBookmarks?: boolean
+}
 
 /** 显式提取字段，避免将完整会话的消息带进列表。 */
-export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
+export const toSessionSummary = (session: SessionSummary | Session): SessionSummary => ({
+  hasBookmarks:
+    'messages' in session
+      ? session.messages.some((message) => message.role === 'assistant' && message.bookmarked)
+      : session.hasBookmarks === true,
   id: session.id,
   title: session.title,
   createdAt: session.createdAt,

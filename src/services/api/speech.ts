@@ -1,3 +1,4 @@
+import { requestDeadline } from './deadline.js'
 import { ApiError, API_ORIGIN, request } from './client.js'
 
 /**
@@ -21,13 +22,19 @@ export const transcribe = async (
 ): Promise<string> => {
   const form = new FormData()
   form.append('file', audio, 'recording.wav')
-  const response = await request(`${TOOLS_BASE_URL}/asr`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}` },
-    body: form,
-    signal,
-  })
-  const raw = await response.text()
+  const deadline = requestDeadline(signal, 90_000)
+  let raw: string
+  try {
+    const response = await request(`${TOOLS_BASE_URL}/asr`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form,
+      signal: deadline.signal,
+    })
+    raw = await response.text()
+  } finally {
+    deadline.dispose()
+  }
   let body: unknown
   try {
     body = JSON.parse(raw)

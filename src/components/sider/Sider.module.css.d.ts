@@ -1,4 +1,5 @@
 declare const styles: {
+  readonly "filters": string;
   readonly "chatSearch": string;
   readonly "searchStatus": string;
   readonly "sider": string;

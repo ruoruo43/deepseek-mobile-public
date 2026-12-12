@@ -4,11 +4,7 @@ import { androidApp } from '../../services/android.js'
 import { ACCEPT } from '../../services/attachments.js'
 import { canAttachImages, useSettings } from '../../services/settings.js'
 import { IconButton } from '../base/IconButton.js'
-import {
-  IconBrowseOutline16,
-  IconChevronRightOutline14,
-  IconPaperclipOutline16,
-} from '../base/icons.js'
+import { IconBrowseOutline16, IconPaperclipOutline16 } from '../base/icons.js'
 import { Modal } from '../base/Modal.js'
 import { showToast } from '../base/toastState.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
@@ -146,7 +142,6 @@ export function AttachmentPicker({
                     <CameraIcon />
                   </span>
                   <span className={styles.actionLabel}>{t('takePhoto')}</span>
-                  <IconChevronRightOutline14 />
                 </button>
                 <button
                   type="button"
@@ -157,7 +152,6 @@ export function AttachmentPicker({
                     <PhotosIcon />
                   </span>
                   <span className={styles.actionLabel}>{t('choosePhotos')}</span>
-                  <IconChevronRightOutline14 />
                 </button>
                 <button
                   type="button"
@@ -168,7 +162,6 @@ export function AttachmentPicker({
                     <IconPaperclipOutline16 />
                   </span>
                   <span className={styles.actionLabel}>{t('chooseFiles')}</span>
-                  <IconChevronRightOutline14 />
                 </button>
                 <button
                   type="button"
@@ -181,7 +174,6 @@ export function AttachmentPicker({
                     <IconBrowseOutline16 />
                   </span>
                   <span className={styles.actionLabel}>{t('imageTextTool')}</span>
-                  <IconChevronRightOutline14 />
                 </button>
               </div>
               {imagesAllowed ? null : <p className={styles.hint}>{t('photosRequireFlash')}</p>}

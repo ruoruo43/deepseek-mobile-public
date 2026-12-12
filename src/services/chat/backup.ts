@@ -1,3 +1,4 @@
+import { useSettings } from '../settings.js'
 import { formatDate } from '../../utils/format.js'
 import * as db from './db.js'
 import type { ImportProgressCallback } from './history/importArchive.js'
@@ -22,6 +23,7 @@ export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
   enqueueBackup(async () => {
     // 列表和已加载内容保留导出开始时的快照；未打开的会话逐条读取，不填满详情缓存。
     const { sessions, sessionCache } = useChatStore.getState()
+    const pinned = new Set(useSettings.getState().pinnedSessionIds)
     async function* readSessions(): AsyncGenerator<Session> {
       for (const summary of sessions) {
         const session = Object.hasOwn(sessionCache, summary.id)
@@ -36,7 +38,7 @@ export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
     }
     const { exportArchive } = await import('./history/exportArchive.js')
     const now = new Date()
-    const blob = await exportArchive(readSessions())
+    const blob = await exportArchive(readSessions(), pinned)
     return { name: backupFileName(now), blob }
   })
 
@@ -54,5 +56,5 @@ export const importHistory = (file: File, onProgress?: ImportProgressCallback): 
 /** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */
 export const clearHistory = (): Promise<void> =>
   enqueueBackup(async () => {
-    await replaceHistory(async () => {})
+    await replaceHistory(async () => new Set<string>())
   })

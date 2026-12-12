@@ -372,15 +372,16 @@
 }
 
 :global([data-ds-android]) .wrapper {
-  --input-padding-top: 10px;
+  --input-padding-top: 13px;
   border-color: var(--ds-app-line);
-  border-radius: 18px;
+  border-radius: 24px;
   background: var(--ds-app-panel);
-  box-shadow: 0 2px 8px rgb(23 60 110 / 4%);
+  box-shadow: var(--ds-app-shadow);
+  transition: border-color 140ms ease;
 }
 
 :global([data-ds-android]) :is(.textarea, .mirror) {
-  min-height: max(44px, calc(var(--line-height) + var(--input-padding-top) + 4px));
+  min-height: max(46px, calc(var(--line-height) + var(--input-padding-top) + 4px));
   padding-bottom: 4px;
 }
 
@@ -399,11 +400,11 @@
 :global([data-ds-android]) .functionRow {
   gap: 4px;
   margin: 0;
-  padding: 0 5px 2px;
+  padding: 0 7px 4px;
 }
 
 :global([data-ds-android]) .toggles {
-  gap: 3px;
+  gap: 6px;
 }
 
 :global([data-ds-android]) .toggle {
@@ -422,9 +423,12 @@
   box-sizing: border-box;
   min-height: 28px;
   gap: 5px;
-  padding: 1px 7px;
-  border: 1px solid var(--ds-app-line);
-  border-radius: 9px;
+  padding: 1px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 20px;
+  transition:
+    color 120ms,
+    background-color 120ms;
 }
 
 :global([data-ds-android]) .toggle.selected .toggleFace {
@@ -445,14 +449,14 @@
   width: 44px;
   height: 44px;
   margin-left: 0;
-  border-radius: 10px;
+  border-radius: 50%;
   background: transparent;
 }
 
 :global([data-ds-android]) .sendButton::before {
   position: absolute;
-  inset: 7px;
-  border-radius: 9px;
+  inset: 5px;
+  border-radius: 50%;
   background: var(--dsw-alias-button-primary-fill);
   content: '';
 }
@@ -502,7 +506,7 @@
   }
 
   :global([data-ds-android]) .right {
-    gap: 0;
+    gap: 1px;
   }
 }
 
@@ -514,5 +518,30 @@
 
   :global([data-ds-android]) .withSend .toggles {
     flex-basis: 100%;
+  }
+}
+
+:global([data-ds-android]) .right > button:not(.sendButton) > svg {
+  width: 21px;
+  height: 21px;
+}
+
+:global([data-ds-android]) .toggleFace > svg {
+  width: 15px;
+  height: 15px;
+}
+
+:global([data-ds-android]) .collapsedToggles .toggleFace {
+  padding-inline: 10px;
+}
+
+@media (max-height: 400px) {
+  :global([data-ds-android]) .wrapper {
+    max-height: max(100px, calc(var(--app-viewport-height, 100dvh) - 100px));
+    overflow-y: auto;
+  }
+
+  :global([data-ds-android]) .textareaWrapper {
+    min-height: 46px;
   }
 }

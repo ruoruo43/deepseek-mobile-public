@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 14px;
+  margin: 0 0 9px;
   font-size: 13px;
   font-weight: 650;
   line-height: 18px;
@@ -23,9 +23,9 @@
 }
 
 .modelIdentity .messageMark {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
+  width: 27px;
+  height: 27px;
+  background-size: 112%;
 }
 
 :global([data-ds-android]) .message {
@@ -44,8 +44,20 @@
 }
 
 :global([data-ds-android]) .actions {
-  gap: 8px;
+  gap: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-inline-start: -8px;
   opacity: 1;
+}
+
+:global([data-ds-android]) .actions button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+:global([data-ds-android]) .actions button[aria-pressed='true'] {
+  color: var(--dsw-alias-brand-text);
 }
 
 .waiting {

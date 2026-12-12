@@ -1,9 +1,14 @@
 import type { MouseEventHandler } from 'react'
-import { IconChevronDownOutline14, IconMenuOutline20, IconNewChatOutline20 } from '../base/icons.js'
+import {
+  IconChevronDownOutline14,
+  IconMenuOutline20,
+  IconNewChatOutline20,
+  IconSettingsOutline16,
+} from '../base/icons.js'
 import { useTranslate } from '../../i18n/index.js'
 import { androidApp } from '../../services/android.js'
 import { newChat } from '../../services/chat/store.js'
-import { BrandMark } from '../base/BrandMark.js'
+import { openSettings } from '../settings/settingsDialogState.js'
 import { IconButton } from '../base/IconButton.js'
 import { openMobileSider } from '../sider/mobileSiderState.js'
 import { ModelSelect } from '../settings/ConversationSettings.js'
@@ -39,13 +44,10 @@ export const MobileHeader = ({
           <span>{title}</span>
           <IconChevronDownOutline14 />
         </button>
-      ) : (
-        <div className={androidApp && title === undefined ? styles.brandTitle : styles.title}>
-          {androidApp && title === undefined ? <BrandMark compact className={styles.mark} /> : null}
-          <span>{title ?? t('appName')}</span>
-        </div>
+      ) : androidApp && title === undefined ? null : (
+        <div className={styles.title}>{title ?? t('appName')}</div>
       )}
-      <div className={styles.models}>
+      <div className={androidApp && title === undefined ? styles.homeModel : styles.models}>
         <ModelSelect />
       </div>
       {title !== undefined ? (
@@ -56,6 +58,15 @@ export const MobileHeader = ({
           icon={<IconNewChatOutline20 />}
           aria-label={t('newChat')}
           onClick={newChat}
+        />
+      ) : androidApp ? (
+        <IconButton
+          className={styles.chromeButton}
+          size="xl"
+          tone="primary"
+          icon={<IconSettingsOutline16 />}
+          aria-label={t('settings')}
+          onClick={() => openSettings('general')}
         />
       ) : null}
     </header>

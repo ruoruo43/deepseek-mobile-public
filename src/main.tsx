@@ -5,7 +5,6 @@ import { showToast } from './components/base/toastState.js'
 import { setupTheme } from './app/theme.js'
 import { androidApp } from './services/android.js'
 import { restoreAndroidKey, restoreAndroidTypography, useSettings } from './services/settings.js'
-import { ensureKatex } from './services/markdown/katex.js'
 import './app/theme.css'
 import './app/global.css'
 import './app/androidTheme.css'
@@ -13,7 +12,6 @@ import './app/androidTheme.css'
 if (androidApp) {
   document.documentElement.dataset.dsAndroid = ''
 }
-ensureKatex()
 setupTheme()
 
 function Entry() {

@@ -5,6 +5,7 @@ import {
   cancelUpload,
   isImage,
   resolveMimeType,
+  resetUploads,
   uploadAttachment,
   validateFiles,
   type UploadTask,
@@ -155,8 +156,6 @@ export const clearDraft = (sessionId: string | null) => {
 }
 
 export const clearAllDrafts = () => {
-  for (const draft of useDrafts.getState().drafts.values()) {
-    draft.attachments.forEach((attachment) => cancelUpload(attachment.id))
-  }
+  resetUploads()
   useDrafts.setState({ drafts: new Map() })
 }

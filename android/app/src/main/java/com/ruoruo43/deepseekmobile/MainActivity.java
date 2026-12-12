@@ -2,6 +2,8 @@ package com.ruoruo43.deepseekmobile;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
@@ -14,6 +16,7 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -27,6 +30,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -54,6 +58,11 @@ public final class MainActivity extends Activity {
     private File capturedPhoto;
     private PermissionRequest audioRequest;
     private int exportRequestId;
+    private WebMessagePort exportPort;
+    // KeyStore calls and document-provider writes can block on other processes.
+    private final ExecutorService keyWorker = Executors.newSingleThreadExecutor();
+    private final ExecutorService exportWorker = Executors.newSingleThreadExecutor();
+    // Accessed only on exportWorker.
     private OutputStream exportOutput;
     private final ExecutorService imageTextWorker = Executors.newSingleThreadExecutor();
     private Consumer<JSONObject> imageTextResult;
@@ -68,7 +77,7 @@ public final class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(debug);
         web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        web.setBackgroundColor(night == Configuration.UI_MODE_NIGHT_YES ? 0xFF171A23 : 0xFFFFFFFF);
+        applyAppearance(night == Configuration.UI_MODE_NIGHT_YES);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -84,8 +93,28 @@ public final class MainActivity extends Activity {
         web.loadUrl(LocalWebClient.START_URL);
     }
 
-    void connectPage() {
+    private void applyAppearance(boolean dark) {
+        int surface = dark ? 0xFF111318 : 0xFFFFFFFF;
+        web.setBackgroundColor(surface);
+        getWindow().setStatusBarColor(surface);
+        getWindow().setNavigationBarColor(surface);
+        View decor = getWindow().getDecorView();
+        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int current = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(dark ? current & ~flags : current | flags);
+    }
+
+    void disconnectPage() {
         if (hostPort != null) hostPort.close();
+        hostPort = null;
+        if (exportPort != null) {
+            exportPort = null;
+            exportWorker.execute(this::discardExport);
+        }
+    }
+
+    void connectPage() {
+        if (web == null || hostPort != null || isFinishing() || isDestroyed()) return;
         WebMessagePort[] ports = web.createWebMessageChannel();
         hostPort = ports[0];
         hostPort.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
@@ -112,11 +141,13 @@ public final class MainActivity extends Activity {
             String value = request.isNull("value") ? null : request.getString("value");
             switch (request.getString("method")) {
                 case "key.read":
-                    reply(id, true, vault.read());
+                    dispatchIo(keyWorker, sourcePort, requestId, vault::read);
                     break;
                 case "key.write":
-                    vault.write(value);
-                    reply(id, true, null);
+                    dispatchIo(keyWorker, sourcePort, requestId, () -> {
+                        vault.write(value);
+                        return null;
+                    });
                     break;
                 case "github.release.check":
                     githubUpdates.check(result -> reply(sourcePort, requestId, true, result));
@@ -130,11 +161,14 @@ public final class MainActivity extends Activity {
                 case "ocr.pick":
                     pickImageForText(result -> reply(sourcePort, requestId, true, result));
                     break;
-                case "appearance.textZoom":
-                    int zoom = Integer.parseInt(value);
-                    if (zoom < 90 || zoom > 130) throw new IllegalArgumentException("Invalid text zoom");
-                    web.getSettings().setTextZoom(Math.round(zoom * getResources().getConfiguration().fontScale));
+                case "appearance.theme":
+                    applyAppearance("dark".equals(value));
                     reply(id, true, null);
+                    break;
+                case "appearance.restoreZoom":
+                case "appearance.textZoom":
+                    setTextZoom(sourcePort, requestId, Integer.parseInt(value),
+                            "appearance.restoreZoom".equals(request.getString("method")));
                     break;
                 case "share.text":
                     if (value == null || value.trim().isEmpty() || value.length() > MAX_SHARE_LENGTH) {
@@ -150,15 +184,22 @@ public final class MainActivity extends Activity {
                     pickDocumentDestination(id, value);
                     break;
                 case "export.chunk":
-                    if (exportOutput == null || value == null || value.length() > MAX_EXPORT_CHUNK) {
+                    if (sourcePort != exportPort || value == null || value.length() > MAX_EXPORT_CHUNK) {
                         throw new IOException("Invalid export chunk");
                     }
-                    exportOutput.write(Base64.decode(value, Base64.NO_WRAP));
-                    reply(id, true, null);
+                    dispatchIo(exportWorker, sourcePort, requestId, () -> {
+                        if (exportOutput == null) throw new IOException("Document is closed");
+                        exportOutput.write(Base64.decode(value, Base64.NO_WRAP));
+                        return null;
+                    });
                     break;
                 case "export.close":
-                    closeExport();
-                    reply(id, true, null);
+                    if (sourcePort != exportPort) throw new IOException("Document is closed");
+                    exportPort = null;
+                    dispatchIo(exportWorker, sourcePort, requestId, () -> {
+                        closeExport();
+                        return null;
+                    });
                     break;
                 default:
                     reply(id, false, null);
@@ -166,6 +207,37 @@ public final class MainActivity extends Activity {
         } catch (Exception e) {
             if (id > 0) reply(id, false, null);
         }
+    }
+
+    // WebView localStorage may not flush if Android kills the process immediately after a change.
+    private void setTextZoom(WebMessagePort source, int id, int requested, boolean restoring) {
+        if (requested != 90 && requested != 100 && requested != 115 && requested != 130) {
+            throw new IllegalArgumentException("Invalid text zoom");
+        }
+        keyWorker.execute(() -> {
+            SharedPreferences appearance = getSharedPreferences("appearance", MODE_PRIVATE);
+            int percent = restoring ? appearance.getInt("textZoom", requested) : requested;
+            boolean saved = restoring || appearance.edit().putInt("textZoom", percent).commit();
+            runOnUiThread(() -> {
+                if (source != hostPort || web == null) return;
+                if (saved) {
+                    float scale = getResources().getConfiguration().fontScale;
+                    web.getSettings().setTextZoom(Math.round(percent * scale));
+                }
+                reply(source, id, saved, percent);
+            });
+        });
+    }
+
+    private void dispatchIo(ExecutorService worker, WebMessagePort port, int id, Callable<Object> task) {
+        worker.execute(() -> {
+            try {
+                Object result = task.call();
+                runOnUiThread(() -> reply(port, id, true, result));
+            } catch (Exception e) {
+                runOnUiThread(() -> reply(port, id, false, null));
+            }
+        });
     }
 
     private void reply(int id, boolean ok, Object value) {
@@ -196,7 +268,7 @@ public final class MainActivity extends Activity {
     }
 
     private void pickDocumentDestination(int id, String value) throws JSONException {
-        if (exportRequestId != 0 || exportOutput != null || value == null || value.length() > 800) {
+        if (exportRequestId != 0 || exportPort != null || value == null || value.length() > 800) {
             throw new IllegalArgumentException("Invalid document export");
         }
         JSONObject document = new JSONObject(value);
@@ -212,6 +284,15 @@ public final class MainActivity extends Activity {
                 .putExtra(Intent.EXTRA_TITLE, filename);
         startActivityForResult(picker, SAVE_HISTORY);
         exportRequestId = id;
+        exportPort = hostPort;
+    }
+
+    private void discardExport() {
+        try {
+            closeExport();
+        } catch (IOException ignored) {
+            // The original page is already gone.
+        }
     }
 
     private void closeExport() throws IOException {
@@ -278,6 +359,7 @@ public final class MainActivity extends Activity {
     }
 
     private void notifyCameraFailure() {
+        if (web == null) return;
         web.evaluateJavascript(
                 "window.dispatchEvent(new Event('ds-android-camera-failed'))", null);
     }
@@ -337,17 +419,26 @@ public final class MainActivity extends Activity {
         } else if (request == SAVE_HISTORY && exportRequestId != 0) {
             int id = exportRequestId;
             exportRequestId = 0;
+            WebMessagePort port = exportPort;
+            if (port == null || port != hostPort) return;
             Uri target = data == null ? null : data.getData();
             if (result != RESULT_OK || target == null || !"content".equals(target.getScheme())) {
-                reply(id, true, false);
+                exportPort = null;
+                reply(port, id, true, false);
                 return;
             }
-            try {
-                exportOutput = getContentResolver().openOutputStream(target, "wt");
-                reply(id, exportOutput != null, exportOutput != null);
-            } catch (IOException | SecurityException e) {
-                reply(id, false, null);
-            }
+            exportWorker.execute(() -> {
+                try {
+                    exportOutput = getContentResolver().openOutputStream(target, "wt");
+                    if (exportOutput == null) throw new IOException("Could not open document");
+                    runOnUiThread(() -> reply(port, id, true, true));
+                } catch (IOException | RuntimeException e) {
+                    runOnUiThread(() -> {
+                        if (exportPort == port) exportPort = null;
+                        reply(port, id, false, null);
+                    });
+                }
+            });
         }
     }
 
@@ -365,8 +456,30 @@ public final class MainActivity extends Activity {
         }
     }
 
+    void rendererStopped(WebView stopped) {
+        if (web != stopped) return;
+        disconnectPage();
+        if (stopped.getParent() instanceof ViewGroup) {
+            ((ViewGroup) stopped.getParent()).removeView(stopped);
+        }
+        web = null;
+        stopped.destroy();
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("对话页面已停止运行")
+                .setMessage("重新打开后，可以从会话历史继续查看已保存的内容。")
+                .setPositiveButton("重新打开", (dialog, which) -> recreate())
+                .setNegativeButton("退出", (dialog, which) -> finish())
+                .setOnCancelListener(dialog -> finish())
+                .show();
+    }
+
     @Override
     public void onBackPressed() {
+        if (web == null) {
+            finish();
+            return;
+        }
         web.evaluateJavascript(
                 "window.dispatchEvent(new Event('ds-android-back',{cancelable:true}))",
                 consumed -> {
@@ -382,15 +495,17 @@ public final class MainActivity extends Activity {
         File photo = takeCapturedPhoto();
         if (photo != null) photo.delete();
         if (audioRequest != null) audioRequest.deny();
-        if (hostPort != null) hostPort.close();
-        hostPort = null;
+        disconnectPage();
+        keyWorker.shutdown();
+        exportWorker.shutdown();
         githubUpdates.close();
-        try {
-            closeExport();
-        } catch (IOException e) {
-            // Activity teardown cannot recover a closed document stream.
+        if (web != null) {
+            if (web.getParent() instanceof ViewGroup) {
+                ((ViewGroup) web.getParent()).removeView(web);
+            }
+            web.destroy();
+            web = null;
         }
-        if (web != null) web.destroy();
         super.onDestroy();
     }
 

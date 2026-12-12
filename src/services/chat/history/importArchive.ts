@@ -90,11 +90,12 @@ export const checkArchiveFormat = async (file: File): Promise<void> => {
 export const importArchive = async (
   file: File,
   onProgress?: ImportProgressCallback
-): Promise<void> => {
+): Promise<Set<string>> => {
   if (!(await isZipFile(file))) {
     fail('backupUnrecognized')
   }
   const imported = new Set<string>()
+  const pinned = new Set<string>()
   const firstImageOffset = new Map<string, number>()
   const fileSessions = new Map<string, Set<string>>()
   // 同一图片可能出现在多个会话目录，待写入的原件也参与去重。
@@ -181,7 +182,11 @@ export const importArchive = async (
         if (sessionBatchBytes + entry.size > maxSessionBatchBytes) {
           await flushSessions()
         }
-        const local = toLocalSession(readSessionFile(await readJson(entry)))
+        const sessionFile = readSessionFile(await readJson(entry))
+        const local = toLocalSession(sessionFile)
+        if (sessionFile.pinned) {
+          pinned.add(sessionId)
+        }
         if (local.session.id !== sessionId || imported.has(sessionId)) {
           fail('backupIncomplete')
         }
@@ -214,6 +219,11 @@ export const importArchive = async (
         }
       } else if (path === INDEX_PATH && !index) {
         index = readSessionIndex(await readJson(entry))
+        for (const item of index) {
+          if (item.pinned) {
+            pinned.add(item.id)
+          }
+        }
         await flushSessions()
       } else if (
         index
@@ -256,4 +266,5 @@ export const importArchive = async (
   if (totalSessions > 0) {
     onProgress?.(imported.size, totalSessions)
   }
+  return pinned
 }

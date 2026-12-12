@@ -1,12 +1,12 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo } from 'react'
-import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js'
+import { IconBookmark, IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { androidApp } from '../../services/android.js'
 import { setDraftQuote } from '../../services/chat/drafts.js'
 import { canContinueReply } from '../../services/chat/reply.js'
-import { continueReply, regenerateReply } from '../../services/chat/store.js'
+import { continueReply, regenerateReply, toggleReplyBookmark } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { openSettings } from '../settings/settingsDialogState.js'
@@ -64,7 +64,7 @@ export const AssistantMessage = memo(function AssistantMessage({
     ? t(message.model === 'deepseek-flash' ? 'modelFlashLabel' : 'modelProLabel')
     : null
   return (
-    <div className={styles.message}>
+    <div className={styles.message} data-answer-id={message.id}>
       {androidApp ? (
         <div className={styles.modelIdentity}>
           <BrandMark compact className={styles.messageMark} />
@@ -168,6 +168,15 @@ export const AssistantMessage = memo(function AssistantMessage({
               >
                 {t('quoteReplyShort')}
               </button>
+            ) : null}
+            {quoteText ? (
+              <IconButton
+                size="xl"
+                aria-pressed={!!message.bookmarked}
+                icon={<IconBookmark filled={message.bookmarked} />}
+                tooltip={t(message.bookmarked ? 'unsaveAnswer' : 'saveAnswer')}
+                onClick={() => toggleReplyBookmark(sessionId, message.id)}
+              />
             ) : null}
             <IconButton
               icon={<IconRefreshOutline16 />}

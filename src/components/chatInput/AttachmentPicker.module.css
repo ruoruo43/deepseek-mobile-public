@@ -1,65 +1,64 @@
 .trigger {
-  width: 40px;
-  height: 42px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
 }
 
 .sheet {
   align-self: flex-end;
-  width: 468px;
-  max-width: calc(100% - 20px);
-  max-height: calc(100dvh - 20px);
+  width: 460px;
+  max-width: 100%;
+  max-height: calc(100dvh - 12px);
   overflow-y: auto;
-  margin: 0 10px calc(10px + env(safe-area-inset-bottom));
-  padding: 18px clamp(14px, 4.6vw, 22px) 20px;
-  border: 1px solid var(--ds-app-line);
-  border-radius: 24px;
+  margin: 0;
+  padding: 16px 20px calc(26px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
   box-shadow: var(--ds-app-shadow);
 }
 
 .actions {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-block: 7px;
 }
 
 .actions button {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  min-height: 54px;
-  padding: 7px 12px 7px 8px;
-  border: 1px solid var(--ds-app-line);
-  border-radius: 11px;
-  background: var(--ds-app-canvas);
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--dsw-alias-label-primary);
-  font: inherit;
-  text-align: start;
+  font: 500 0.84rem/1.4 var(--dsw-font-family);
+  text-align: center;
   cursor: pointer;
 }
 
 .actionIcon {
   display: grid;
-  flex: 0 0 32px;
   place-items: center;
-  height: 32px;
-  border-radius: 8px;
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background: var(--ds-app-soft);
+}
+
+.actionIcon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.actions button:last-child .actionIcon,
+.actions button:active:not(:disabled) .actionIcon {
   background: var(--ds-app-accent-soft);
   color: var(--dsw-alias-brand-text);
 }
 
 .actionLabel {
-  flex: 1;
-  min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.actions button > svg {
-  flex-shrink: 0;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.actions button:active:not(:disabled) {
-  background: var(--ds-app-accent-soft);
 }
 
 .actions button:disabled {
@@ -68,8 +67,15 @@
 }
 
 .hint {
-  margin: 10px 0 0;
-  font-size: 12px;
-  line-height: 18px;
+  margin: 12px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
   color: var(--dsw-alias-label-secondary);
+}
+
+@media (max-width: 329px) {
+  .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
 }

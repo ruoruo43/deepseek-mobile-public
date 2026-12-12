@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
+  IconBookmark,
   IconCloseOutline16,
   IconPanelLeftOutline16,
   IconSearchOutline16,
@@ -10,6 +11,7 @@ import {
 } from '../base/icons.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { searchHistory } from '../../services/chat/db.js'
+import type { HistoryHit } from '../../services/chat/historySearch.js'
 import { matchesHistory } from '../../services/mobileTools.js'
 import { groupSessions } from '../../services/chat/sessionGroups.js'
 import { newChat, removeSession, useChatStore } from '../../services/chat/store.js'
@@ -35,54 +37,65 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const pinnedIds = useSettings((state) => state.pinnedSessionIds)
   const [search, setSearch] = useState('')
   const query = search.trim()
+  const [savedOnly, setSavedOnly] = useState(false)
+  const filtering = Boolean(query) || savedOnly
   const [searchResult, setSearchResult] = useState<{
     query: string
-    ids: Set<string>
+    savedOnly: boolean
+    hits: Map<string, HistoryHit[]>
     failed?: boolean
   }>()
-  const result = searchResult?.query === query ? searchResult : undefined
+  const result =
+    searchResult?.query === query && searchResult.savedOnly === savedOnly ? searchResult : undefined
   const [now, setNow] = useState(Date.now)
   const groups = useMemo(() => {
-    const found = query
+    const found = filtering
       ? sessions.filter(
-          (session) => result?.ids.has(session.id) || matchesHistory(session.title, [], query)
+          (session) =>
+            result?.hits.has(session.id) || (!savedOnly && matchesHistory(session.title, [], query))
         )
       : sessions
-    const pinned = found.filter((session) => pinnedIds.includes(session.id))
-    const recent = found.filter((session) => !pinnedIds.includes(session.id))
+    const pinnedSet = new Set(pinnedIds)
+    const pinned = found.filter((session) => pinnedSet.has(session.id))
+    const recent = found.filter((session) => !pinnedSet.has(session.id))
     const groups = groupSessions(recent, now, t)
     if (pinned.length) {
       groups.unshift({ key: 'pinned', label: t('pinnedChats'), sessions: pinned })
     }
     return groups
-  }, [sessions, now, t, pinnedIds, query, result])
+  }, [sessions, now, t, pinnedIds, query, result, filtering, savedOnly])
   const [deleting, setDeleting] = useState<SessionSummary | null>(null)
   const [deletePending, setDeletePending] = useState(false)
 
   useEffect(() => {
-    if (!query) {
+    const controller = new AbortController()
+    if (!filtering) {
+      setSearchResult(undefined)
       return
     }
-    let active = true
-    const timer = setTimeout(() => {
-      void searchHistory(query).then(
-        (ids) => {
-          if (active) {
-            setSearchResult({ query, ids })
+    const timer = setTimeout(
+      () => {
+        const { sessionCache } = useChatStore.getState()
+        void searchHistory(query, savedOnly, controller.signal, sessions, sessionCache).then(
+          (hits) => {
+            if (!controller.signal.aborted) {
+              setSearchResult({ query, savedOnly, hits })
+            }
+          },
+          () => {
+            if (!controller.signal.aborted) {
+              setSearchResult({ query, savedOnly, hits: new Map(), failed: true })
+            }
           }
-        },
-        () => {
-          if (active) {
-            setSearchResult({ query, ids: new Set(), failed: true })
-          }
-        }
-      )
-    }, 180)
+        )
+      },
+      query ? 150 : 0
+    )
     return () => {
-      active = false
+      controller.abort()
       clearTimeout(timer)
     }
-  }, [query, sessions])
+  }, [query, sessions, savedOnly, filtering])
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -163,30 +176,53 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           />
         ) : null}
       </div>
+      {androidApp ? (
+        <div className={styles.filters} role="group" aria-label={t('conversationHistory')}>
+          <button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)}>
+            {t('allChats')}
+          </button>
+          <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)}>
+            <IconBookmark filled={savedOnly} />
+            {t('savedAnswers')}
+          </button>
+        </div>
+      ) : null}
       <div className={styles.listWrap}>
         <div className={styles.list}>
-          {androidApp && !query && groups.length === 0 ? (
+          {androidApp && !filtering && groups.length === 0 ? (
             <p className={styles.searchStatus}>{t('historyEmpty')}</p>
           ) : null}
-          {query && (result?.failed || groups.length === 0) ? (
+          {filtering && (result?.failed || groups.length === 0) ? (
             <p className={styles.searchStatus} role="status">
               {t(
-                result?.failed ? 'searchChatsFailed' : result ? 'noMatchingChats' : 'searchingChats'
+                result?.failed
+                  ? 'searchChatsFailed'
+                  : !result
+                    ? 'searchingChats'
+                    : savedOnly && !query
+                      ? 'noSavedAnswers'
+                      : 'noMatchingChats'
               )}
             </p>
           ) : null}
           {groups.map((group) => (
             <div key={group.key} className={styles.section}>
               <div className={styles.sectionHeader}>{group.label}</div>
-              {group.sessions.map((session) => (
-                <SessionItem
-                  key={session.id}
-                  session={session}
-                  active={session.id === activeId}
-                  pinned={group.key === 'pinned'}
-                  onDelete={() => setDeleting(session)}
-                />
-              ))}
+              {group.sessions.map((session) => {
+                const hits = result?.hits.get(session.id)
+                const entries = savedOnly && hits ? hits : [hits?.[0]]
+                return entries.map((hit) => (
+                  <SessionItem
+                    key={JSON.stringify([session.id, hit?.messageId])}
+                    session={session}
+                    match={hit}
+                    savedOnly={savedOnly}
+                    active={session.id === activeId}
+                    pinned={group.key === 'pinned'}
+                    onDelete={() => setDeleting(session)}
+                  />
+                ))
+              })}
             </div>
           ))}
         </div>

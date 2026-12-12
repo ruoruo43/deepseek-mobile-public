@@ -1,6 +1,6 @@
 // Run against the .qa package's WebView after adb forward. Use github-live for the real public release.
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const port = Number(process.argv[2])
@@ -130,6 +130,14 @@ async function respond({ requestId, request }) {
           }
         : { error: { type: 'invalid_request_error', message: 'Invalid API key' } }
     )
+  } else if (path === '/user/balance') {
+    assert.equal(headers.authorization, `Bearer ${fakeKey}`)
+    assert.equal(request.method, 'GET')
+    stubRequests.push({ path })
+    body = JSON.stringify({
+      is_available: true,
+      balance_infos: [{ currency: 'CNY', total_balance: '12.3400' }],
+    })
   } else if (path === '/anthropic/v1/messages') {
     assert.equal(headers['x-api-key'], fakeKey)
     const payload = JSON.parse(request.postData ?? '{}')
@@ -139,6 +147,14 @@ async function respond({ requestId, request }) {
       await new Promise((resolve) => setTimeout(resolve, 900))
     }
     body = sseBody(payload.model, mode === 'chat-extras')
+    if (mode === 'reader') {
+      const index = stubRequests.filter(({ payload }) => payload).length
+      body = body.replace(
+        '可以按选书、阅读、整理三步安排。',
+        ['第一版读书建议', '修订后的读书建议', '断流前已接收的文字'][index - 1]
+      )
+      if (index === 3) body = body.slice(0, body.indexOf('event: message_delta'))
+    }
   } else if (path === '/anthropic/v1/files' && mode === 'picker') {
     assert.equal(headers['x-api-key'], fakeKey)
     assert.match(headers['content-type'] ?? '', /^multipart\/form-data/)
@@ -428,6 +444,13 @@ async function testGitHubUpdates() {
     })
     assert(await clickLabel('^下载更新$', settingsButtons))
     await until(async () => (await updateStatus()).includes('安装包已校验'), 'verified package')
+    await back()
+    await until(() => find(settingsPanel + '[aria-label="设置"]'), 'return to settings')
+    assert(await openSettingsPage('GitHub 更新'))
+    await until(
+      async () => (await updateStatus()).includes('安装包已校验'),
+      'preserve download after leaving the panel'
+    )
     await evaluate(() => {
       window.qaGitHubResult = { status: 'installerOpened' }
     })
@@ -475,6 +498,112 @@ async function testLivePackageDownload() {
   await snapshot('已下载并验证安装包')
   assert(await clickLabel('^安装更新$', panel + ' button'))
   console.log('PASS: GitHub APK downloaded and verified by the installed app')
+}
+
+async function testSavedAnswer(restore) {
+  await until(() => find('textarea'), 'restored chat')
+  if (!restore) {
+    assert(await clickLabel('^设置$'))
+    assert(await openSettingsPage('API 连接'))
+    assert.equal(stubRequests.length, 0)
+    assert(await clickLabel('^查询余额$'))
+    await until(() => visibleText('CNY 12.3400'), 'mock balance response with exact decimal places')
+    assert.deepEqual(stubRequests, [{ path: '/user/balance' }])
+    await snapshot('余额查询示例')
+    await back()
+    await back()
+    await until(() => find('textarea'), 'new chat')
+    assert(await type('textarea', '请整理一份周末读书建议'))
+    assert(await clickLabel('^发送$'))
+    await until(() => find('button[aria-label="收藏这条回答"]'), 'bookmark action')
+    assert(await clickLabel('^收藏这条回答$'))
+    assert(await find('button[aria-label="取消收藏"]'))
+    assert(await clickLabel('^重新生成$'))
+    await until(() => visibleText('修订后的读书建议'), 'new branch')
+    await until(() => find('button[aria-label="收藏这条回答"]'), 'new branch without bookmark')
+  }
+  assert(await clickLabel('^打开边栏$'))
+  assert(await clickLabel('^收藏回答$'))
+  await until(() => sidebarText('第一版读书建议'), 'saved answer shown in the drawer')
+  assert(await type('input[type="search"]', '修订后'))
+  await until(() => sidebarText('没有找到匹配的会话'), 'no other branch in saved answers')
+  assert(await type('input[type="search"]', '第一版'))
+  await until(() => find('button small mark'), 'matched text highlighted')
+  await snapshot('收藏回答')
+  assert(await click('button small mark'))
+  await until(() => visibleText('第一版读书建议'), 'selected original branch')
+  await until(() => find('button[aria-label="取消收藏"]'), 'selected answer is bookmarked')
+  assert.equal(await find('input[type="search"]'), false)
+  assert(
+    await evaluate(() => {
+      const first = document.querySelector('[data-answer-id]')
+      return (
+        first?.innerText.includes('第一版读书建议') && !first.innerText.includes('修订后的读书建议')
+      )
+    })
+  )
+  await snapshot('定位收藏原文')
+  if (!restore) {
+    assert(await type('textarea', '请再补充一点'))
+    assert(await clickLabel('^发送$'))
+    await until(() => visibleText('回答意外中断'), 'interrupted reply notice')
+    assert(await visibleText('断流前已接收的文字'))
+    assert.equal(await find('button[aria-label="停止生成"]'), false)
+    assert(!JSON.stringify(stubRequests).includes('bookmarked'))
+  }
+  console.log(
+    restore
+      ? 'PASS: restored saved answer opens the original branch'
+      : 'PASS: manual balance request, bookmark, branch selection, local search and interrupted stream'
+  )
+}
+
+async function testBackupRestore() {
+  const file = process.env.DS_QA_BACKUP
+  assert(file, 'Expected an exported synthetic QA zip')
+  await until(() => find('textarea'), 'chat restored')
+  assert(await clickLabel('^打开边栏$'))
+  assert(await clickLabel('^收藏回答$'))
+  await until(() => click('button small'), 'open a saved answer')
+  await until(() => clickLabel('^取消收藏$'), 'remove bookmark before import')
+  assert(await clickLabel('^打开边栏$'))
+  assert(await clickLabel('^收藏回答$'))
+  await until(() => sidebarText('点回答下方的书签'), 'removed bookmark')
+  assert(await clickLabel('^全部会话$'))
+  await until(() => sidebarText('置顶'), 'chat pinned before import')
+  assert(await sidebarMore())
+  await until(() => clickLabel('^取消置顶$', '[role="menuitem"]'), 'remove pin before import')
+  await until(async () => !(await sidebarText('置顶')), 'pin removed')
+  assert(await clickLabel('^设置$'))
+  assert(await openSettingsPage('数据管理'))
+  const data = readFileSync(file).toString('base64')
+  assert(
+    await evaluate((encoded) => {
+      const input = document.querySelector('input[accept*=".zip"]')
+      if (!input) return false
+      const file = new File(
+        [Uint8Array.from(atob(encoded), (v) => v.charCodeAt(0))],
+        'history.zip',
+        { type: 'application/zip' }
+      )
+      const transfer = new DataTransfer()
+      transfer.items.add(file)
+      input.files = transfer.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    }, data)
+  )
+  await until(() => clickLabel('^确认导入$'), 'confirm import into isolated test store')
+  await until(() => visibleText('已导入 '), 'restore completed')
+  await snapshot('备份恢复')
+  await back()
+  await back()
+  if (await find('input[type="search"]')) await back()
+  assert(await clickLabel('^打开边栏$'))
+  await until(() => sidebarText('置顶'), 'restored pinned session from the ZIP')
+  await back()
+  await testSavedAnswer(true)
+  console.log('PASS: real ZIP restored pinned session, bookmark and original answer after removal')
 }
 
 async function testChatExtras() {
@@ -681,6 +810,8 @@ try {
     )
     assert(await sidebarText('置顶'))
     console.log('PASS: encrypted key, local conversation and pin restored on restart')
+  } else if (mode === 'restore-archive') {
+    await testBackupRestore()
   } else if (mode === 'export') {
     await until(() => find('textarea'), 'chat restored')
     assert(await clickLabel('^(Open sidebar|打开边栏)$'))
@@ -693,6 +824,8 @@ try {
     console.log('PASS: GitHub check, download, installer action, and release fallback UI')
   } else if (mode === 'github-download-live') {
     await testLivePackageDownload()
+  } else if (mode === 'reader' || mode === 'reader-restore') {
+    await testSavedAnswer(mode === 'reader-restore')
   } else if (mode === 'chat-extras') {
     await testChatExtras()
   } else if (mode === 'typography' || mode === 'typography-restore') {
@@ -833,8 +966,8 @@ try {
     await snapshot('附件面板')
     await back()
     assert.equal(await find('[role="dialog"]'), false)
-    assert(await clickLabel('^快捷提问$', 'summary'))
-    await snapshot('快捷提问')
+    assert(await find('[role="group"][aria-label="快捷提问"]'))
+    assert(await find('main h1'))
     assert(await clickLabel('^总结要点$'))
     assert(
       await evaluate(() => /Summarize|总结|提炼/.test(document.querySelector('textarea').value))
@@ -884,8 +1017,18 @@ try {
         'adding the send action keeps the tool row on one line'
       )
     }
+    assert(
+      await evaluate(() =>
+        document
+          .querySelector('textarea')
+          .dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+          )
+      ),
+      'Android Enter remains available for a newline'
+    )
     assert(!stubRequests.some(({ payload }) => payload))
-    console.log('PASS: welcome prompt shortcut fills the draft without sending')
+    console.log('PASS: prompt shortcut and Android Enter leave the draft unsent')
 
     assert(await clickLabel('^(Open sidebar|打开边栏)$'))
     assert(

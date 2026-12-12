@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { toSessionSummary, type Session, type SessionSummary } from './types.js'
-import { matchesHistory } from '../mobileTools.js'
+import { findHistoryHits, type HistoryHit } from './historySearch.js'
 
 /** IndexedDB 存储结构版本；新增或调整存储、索引时递增。 */
 const DB_VERSION = 11
@@ -56,6 +56,9 @@ const abortTransaction = (tx: { abort(): void }) => {
 // 每个操作拿到连接后立即创建事务；IndexedDB 按创建顺序执行范围重叠的事务，读取总能看到之前发起的写入。
 const getDB = () =>
   (dbPromise ??= openDB<ChatDB>('chat-demo', DB_VERSION, {
+    terminated() {
+      dbPromise = null
+    },
     upgrade(db, _oldVersion, _newVersion, tx) {
       // 初始化当前格式需要的存储与索引，不迁移旧消息。
       for (const name of ['sessions', 'files', 'sessionsStaging', 'filesStaging'] as const) {
@@ -82,27 +85,37 @@ export const loadSessionSummaries = async (): Promise<SessionSummary[]> =>
 export const loadSession = async (id: string): Promise<Session | undefined> =>
   (await getDB()).get('sessions', id)
 
-/** 查找本机已保存的正文，逐条读取以免加载整个历史库。 */
-export const searchHistory = async (query: string): Promise<Set<string>> => {
-  const tx = (await getDB()).transaction('sessions', 'readonly')
-  const matches = new Set<string>()
-  let cursor = await tx.store.openCursor()
-  while (cursor) {
-    const session = cursor.value
-    const text = session.messages.flatMap((message) =>
-      message.role === 'user'
-        ? [message.content, ...message.files.map((file) => file.name)]
-        : message.blocks.flatMap((part) =>
-            part.type === 'text' && !part.isTemplate ? [part.text] : []
-          )
-    )
-    if (matchesHistory(session.title, text, query)) {
-      matches.add(session.id)
+/** 每批释放只读事务，避免搜索挡住新回复落盘。切换关键字时停止后续读取。 */
+export const searchHistory = async (
+  query: string,
+  savedOnly: boolean,
+  signal: AbortSignal,
+  summaries: SessionSummary[],
+  cached: Record<string, Session>
+): Promise<Map<string, HistoryHit[]>> => {
+  const results = new Map<string, HistoryHit[]>()
+  const candidates = savedOnly ? summaries.filter((summary) => summary.hasBookmarks) : summaries
+  const db = await getDB()
+  const batchSize = 12
+  for (let i = 0; i < candidates.length && !signal.aborted; i += batchSize) {
+    const batch = candidates.slice(i, i + batchSize)
+    const tx = db.transaction('sessions', 'readonly')
+    const reads = batch.map(({ id }) => (Object.hasOwn(cached, id) ? cached[id] : tx.store.get(id)))
+    const [sessions] = await Promise.all([Promise.all(reads), tx.done])
+    for (const session of sessions) {
+      if (signal.aborted) {
+        return results
+      }
+      if (!session) {
+        continue
+      }
+      const hits = findHistoryHits(session, query, savedOnly)
+      if (hits.length) {
+        results.set(session.id, hits)
+      }
     }
-    cursor = await cursor.continue()
   }
-  await tx.done
-  return matches
+  return results
 }
 
 export const saveSession = async (session: Session, files: StoredFile[] = []): Promise<void> => {

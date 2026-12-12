@@ -104,13 +104,18 @@ export class ServerSentEventDecoder {
  */
 export async function* readServerSentEvents(
   stream: ReadableStream<Uint8Array>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onBytes?: () => void
 ): AsyncGenerator<ServerSentEvent> {
   const reader = stream.getReader()
   const onAbort = () => {
     reader.cancel(signal?.reason).catch(() => {})
   }
-  signal?.addEventListener('abort', onAbort, { once: true })
+  if (signal?.aborted) {
+    onAbort()
+  } else {
+    signal?.addEventListener('abort', onAbort, { once: true })
+  }
   // TextDecoder 默认会去掉开头的 BOM；stream: true 保证多字节字符跨分片时不被截断
   const textDecoder = new TextDecoder()
   const decoder = new ServerSentEventDecoder()
@@ -118,13 +123,24 @@ export async function* readServerSentEvents(
   try {
     for (;;) {
       const { done, value } = await reader.read()
+      if (signal?.aborted) {
+        throw signal.reason
+      }
       if (done) {
         finished = true
         yield* decoder.push(textDecoder.decode())
         yield* decoder.end()
         return
       }
-      yield* decoder.push(textDecoder.decode(value, { stream: true }))
+      if (value.length) {
+        onBytes?.()
+      }
+      for (const event of decoder.push(textDecoder.decode(value, { stream: true }))) {
+        if (signal?.aborted) {
+          throw signal.reason
+        }
+        yield event
+      }
     }
   } finally {
     signal?.removeEventListener('abort', onAbort)

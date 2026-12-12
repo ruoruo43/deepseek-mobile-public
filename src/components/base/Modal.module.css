@@ -66,3 +66,19 @@
   gap: 8px;
   margin-top: 20px;
 }
+
+:global([data-ds-android]) .overlay {
+  backdrop-filter: none;
+  background: rgb(15 22 38 / 32%);
+}
+
+:global([data-ds-android]) .close {
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -10px;
+}
+
+:global([data-ds-android]) .close svg {
+  width: 17px;
+  height: 17px;
+}

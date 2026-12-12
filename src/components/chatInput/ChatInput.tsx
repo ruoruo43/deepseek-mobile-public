@@ -218,6 +218,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           className={clsx(styles.textarea, recording && isMobile && styles.textareaHidden)}
           placeholder={t(quote ? 'quoteFollowUpPlaceholder' : 'chatInputPlaceholderChat')}
           rows={2}
+          aria-label={t('chatInputPlaceholderChat')}
+          enterKeyHint={androidApp ? 'enter' : 'send'}
           // 移动端不自动聚焦，避免一打开就弹出键盘
           autoFocus={!isMobile}
           disabled={importingHistory}
@@ -231,7 +233,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            const sendOnEnter = !androidApp || event.ctrlKey || event.metaKey
+            if (
+              sendOnEnter &&
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
               event.preventDefault()
               send()
             }

@@ -77,7 +77,7 @@
 }
 
 :global([data-ds-android]) .item.active {
-  border-color: var(--ds-app-line);
+  border-color: transparent;
   color: var(--dsw-alias-brand-text);
   background: var(--ds-app-accent-soft);
 }
@@ -106,4 +106,35 @@
     border-radius: 16px;
     font-size: 16px;
   }
+}
+
+.item.matched {
+  height: auto;
+  min-height: 62px;
+}
+
+.matched .title {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  min-height: 60px;
+  padding-block: 8px;
+}
+
+.matched .title :is(span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.matched .title small {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.matched .title mark {
+  color: var(--dsw-alias-brand-text);
+  background: transparent;
+  font-weight: 650;
 }

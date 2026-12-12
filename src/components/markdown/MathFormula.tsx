@@ -17,16 +17,14 @@ const noop = () => {}
 /** KaTeX 渲染公式；出错时保留上次成功的结果（流式中公式未写完），没有则展示原文 */
 const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
   const previousResultRef = useRef<MathHtmlResult | null>(null)
-  const katexRef = useRef(ensureKatex())
-  const [katex, setKatex] = useState<Katex | null>(
-    katexRef.current instanceof Promise ? null : katexRef.current
-  )
+  const [engine] = useState(ensureKatex)
+  const [katex, setKatex] = useState<Katex | null>(engine instanceof Promise ? null : engine)
 
   useEffect(() => {
-    if (katexRef.current instanceof Promise) {
-      katexRef.current.then(setKatex, noop)
+    if (engine instanceof Promise) {
+      engine.then(setKatex, noop)
     }
-  }, [])
+  }, [engine])
 
   return useMemo((): MathHtmlResult => {
     if (!katex) {

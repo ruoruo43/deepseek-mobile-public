@@ -19,7 +19,14 @@ export const getVisibleMessages = (session: Session): Message[] => {
   if (session.rootMessageId === undefined) {
     return session.messages
   }
-  const byId = new Map(session.messages.map((message) => [message.id, message]))
+  const messages = session.messages
+  if (
+    session.rootMessageId === messages[0]?.id &&
+    messages.every((message, index) => message.selectedChildId === messages[index + 1]?.id)
+  ) {
+    return messages
+  }
+  const byId = new Map(messages.map((message) => [message.id, message]))
   const path: Message[] = []
   let id = session.rootMessageId
   while (id) {
@@ -112,6 +119,35 @@ export const selectVersion = (original: Session, messageId: string): Session => 
     rootMessageId: message.parentId === null ? message.id : session.rootMessageId,
     messages: session.messages.map((item) =>
       item.id === message.parentId ? { ...item, selectedChildId: message.id } : item
+    ),
+  }
+}
+
+/** 搜索和收藏可以指向任何分支。只修改通往目标的路径，保留其他分支的阅读位置。 */
+export const revealMessage = (original: Session, messageId: string): Session => {
+  const session = normalizeSession(original)
+  const byId = new Map(session.messages.map((message) => [message.id, message]))
+  const selected = new Map<string, string>()
+  let node = byId.get(messageId)
+  while (node?.parentId) {
+    byId.delete(node.id)
+    const parent = byId.get(node.parentId)
+    if (!parent) {
+      return original
+    }
+    if (parent.selectedChildId !== node.id) {
+      selected.set(parent.id, node.id)
+    }
+    node = parent
+  }
+  if (!node || (!selected.size && session.rootMessageId === node.id)) {
+    return original
+  }
+  return {
+    ...session,
+    rootMessageId: node.id,
+    messages: session.messages.map((message) =>
+      selected.has(message.id) ? { ...message, selectedChildId: selected.get(message.id) } : message
     ),
   }
 }

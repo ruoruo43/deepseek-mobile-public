@@ -1,7 +1,13 @@
 import { create } from 'zustand'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
-import { androidApp, readAndroidKey, setAndroidTextZoom, writeAndroidKey } from './android.js'
+import {
+  androidApp,
+  readAndroidKey,
+  restoreAndroidTextZoom,
+  setAndroidTextZoom,
+  writeAndroidKey,
+} from './android.js'
 import { officialModels, parseAvailableModels, type AvailableModel } from './mobileTools.js'
 import type { ChatModel } from './api/types.js'
 import { restoreLocalLatinFont, saveLocalLatinFont } from './latinFont.js'
@@ -182,7 +188,12 @@ export const setLocalLatinFont = async (file: File | null) => {
 export const restoreAndroidTypography = () => {
   const fontSize = savedFontSize()
   return Promise.allSettled([
-    fontSize === undefined ? undefined : setAndroidTextZoom(fontSize),
+    restoreAndroidTextZoom(fontSize ?? 100).then((value) => {
+      const restored = fontSizes.find((size) => size === value)
+      if (restored !== undefined) {
+        useSettings.setState({ fontSize: restored })
+      }
+    }),
     restoreLocalLatinFont().then((hasLocalLatinFont) =>
       useSettings.setState({ hasLocalLatinFont })
     ),

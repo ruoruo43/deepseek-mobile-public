@@ -1,3 +1,4 @@
+import { requestDeadline } from '../api/deadline.js'
 import { create } from 'zustand'
 import type { TranslationMessage } from '../../i18n/index.js'
 import { ApiError } from '../api/client.js'
@@ -98,15 +99,22 @@ export const toggleReadAloud = (
     let nextTime = 0
     let lastSource: AudioBufferSourceNode | null = null
     let rest = new Uint8Array(0)
+    const deadline = requestDeadline(controller.signal, 60_000)
     try {
-      const stream = await synthesize(apiKey ?? '', text, ttsVoice, controller.signal)
+      const stream = await synthesize(apiKey ?? '', text, ttsVoice, deadline.signal)
       const reader = stream.getReader()
-      controller.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}))
+      deadline.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}), {
+        once: true,
+      })
       for (;;) {
         const { done, value } = await reader.read()
+        if (deadline.signal.aborted) {
+          throw deadline.signal.reason
+        }
         if (done) {
           break
         }
+        deadline.refresh()
         const bytes = new Uint8Array(rest.length + value.length)
         bytes.set(rest)
         bytes.set(value, rest.length)
@@ -129,7 +137,7 @@ export const toggleReadAloud = (
           useReadAloud.setState({ status: 'playing' })
         }
       }
-      if (lastSource) {
+      if (lastSource && nextTime > context.currentTime) {
         lastSource.onended = () => finish(controller)
       } else {
         finish(controller)
@@ -139,6 +147,8 @@ export const toggleReadAloud = (
         finish(controller)
         onError(error)
       }
+    } finally {
+      deadline.dispose()
     }
   })()
 }
