@@ -4,18 +4,6 @@
   border-radius: 50%;
 }
 
-.sheet {
-  align-self: flex-end;
-  width: 460px;
-  max-width: 100%;
-  max-height: calc(100dvh - 12px);
-  overflow-y: auto;
-  margin: 0;
-  padding: 16px 20px calc(26px + env(safe-area-inset-bottom));
-  border-radius: 28px 28px 0 0;
-  box-shadow: var(--ds-app-shadow);
-}
-
 .actions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -78,4 +66,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 18px;
   }
+}
+
+.actions button:first-child .actionIcon {
+  color: var(--ds-app-jade);
+}
+.actions button:nth-child(2) .actionIcon {
+  color: var(--ds-app-violet);
+}
+.actions button:nth-child(3) .actionIcon {
+  color: var(--ds-app-amber);
 }

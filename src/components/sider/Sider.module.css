@@ -245,28 +245,6 @@
     line-height: 22px;
   }
 }
-.chatSearch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  margin: 10px 12px 4px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.chatSearch input {
-  appearance: none;
-  min-width: 0;
-  flex: 1;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
 .searchStatus {
   padding: 4px 12px;
   font-size: 13px;
@@ -274,6 +252,7 @@
 }
 
 :global([data-ds-android]) .mobile {
+  animation: reveal 170ms ease-out;
   width: min(88vw, 364px);
   max-width: calc(100vw - 26px);
   padding: 5px 15px 0;
@@ -316,44 +295,15 @@
   background: var(--dsw-alias-button-primary-hover);
 }
 
-:global([data-ds-android]) .chatSearch {
-  min-height: 44px;
-  margin: 0;
-  padding-inline: 14px 2px;
-  border: 1px solid transparent;
-  border-radius: 23px;
-  background: var(--ds-app-soft);
-}
-
-:global([data-ds-android]) .chatSearch:focus-within {
-  border-color: var(--ds-app-accent);
-}
-
-:global([data-ds-android]) .chatSearch > svg {
-  flex-shrink: 0;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-:global([data-ds-android]) .chatSearch input {
-  min-height: 44px;
-  box-sizing: border-box;
-  padding-right: 5px;
-  outline: none;
-  font-size: 0.94rem;
-}
-
-:global([data-ds-android]) .chatSearch input::-webkit-search-cancel-button {
-  appearance: none;
-}
-
-.clearSearch {
-  flex-shrink: 0;
-}
-
 .filters {
-  display: flex;
-  gap: 18px;
-  margin: 8px 6px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 3px;
+  border-radius: 16px;
+  background: var(--ds-app-soft);
 }
 
 .filters button {
@@ -361,26 +311,27 @@
   gap: 5px;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 2px 1px 0;
+  min-height: 42px;
+  padding: 4px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  font: 550 0.9rem/1.4 var(--dsw-font-family);
-  background: transparent;
+  border-radius: 13px;
   color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  font: 500 0.91rem/1.4 var(--dsw-font-family);
   cursor: pointer;
 }
 
 .filters button[aria-pressed='true'] {
+  background: var(--ds-app-panel);
   color: var(--dsw-alias-brand-text);
-  border-bottom-color: currentColor;
+  box-shadow: 0 1px 5px rgb(25 53 90 / 9%);
+  font-weight: 640;
 }
 
 .filters button svg {
   flex-shrink: 0;
   width: 16px;
 }
-
 :global([data-ds-android]) .listWrap {
   margin-top: 12px;
 }
@@ -420,8 +371,8 @@
 
 @media (max-width: 329px) {
   .filters {
-    gap: 12px;
-    margin-inline: 2px;
+    gap: 1px;
+    margin-inline: 0;
   }
 
   .filters button {
@@ -438,4 +389,19 @@
   :global([data-ds-android]) .settings {
     padding-inline: 7px;
   }
+}
+
+@keyframes reveal {
+  from {
+    transform: translateX(-22px);
+    opacity: 0.5;
+  }
+}
+:global([data-ds-android]) .searchStatus {
+  margin: 20px 6px 0;
+  padding: 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1.6;
 }

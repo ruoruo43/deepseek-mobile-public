@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
     }
 
     private void applyAppearance(boolean dark) {
-        int surface = dark ? 0xFF111318 : 0xFFFFFFFF;
+        int surface = dark ? 0xFF10161E : 0xFFFFFFFF;
         web.setBackgroundColor(surface);
         getWindow().setStatusBarColor(surface);
         getWindow().setNavigationBarColor(surface);

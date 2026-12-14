@@ -4,8 +4,9 @@ import { androidApp } from '../../services/android.js'
 import { ACCEPT } from '../../services/attachments.js'
 import { canAttachImages, useSettings } from '../../services/settings.js'
 import { IconButton } from '../base/IconButton.js'
-import { IconBrowseOutline16, IconPaperclipOutline16 } from '../base/icons.js'
-import { Modal } from '../base/Modal.js'
+import { ScanIcon } from '../base/SurfaceIcons.js'
+import { IconPaperclipOutline16 } from '../base/icons.js'
+import { ActionSheet } from '../base/ActionSheet.js'
 import { showToast } from '../base/toastState.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { ImageTextDialog } from './ImageTextDialog.js'
@@ -130,7 +131,7 @@ export function AttachmentPicker({
             onChange={onChange}
           />
           {open ? (
-            <Modal title={t('addAttachment')} closable onClose={close} className={styles.sheet}>
+            <ActionSheet title={t('addAttachment')} onClose={close}>
               <div className={styles.actions}>
                 <button
                   type="button"
@@ -171,13 +172,13 @@ export function AttachmentPicker({
                   }}
                 >
                   <span className={styles.actionIcon}>
-                    <IconBrowseOutline16 />
+                    <ScanIcon />
                   </span>
                   <span className={styles.actionLabel}>{t('imageTextTool')}</span>
                 </button>
               </div>
               {imagesAllowed ? null : <p className={styles.hint}>{t('photosRequireFlash')}</p>}
-            </Modal>
+            </ActionSheet>
           ) : null}
           {imageTextOpen ? (
             <ImageTextDialog onClose={() => setImageTextOpen(false)} onInsert={onInsertText} />

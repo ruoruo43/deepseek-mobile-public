@@ -97,36 +97,60 @@ const MobileSettingsMenu = ({
   const t = useTranslate()
   const locale = useSettings((state) => state.locale)
   const fontSize = useSettings((state) => state.fontSize)
+  const theme = useSettings((state) => state.themePreference)
+  const chatCount = useChatStore((state) => state.sessions.length)
+  const model = useSettings((state) => state.model)
   const version = document.querySelector<HTMLMetaElement>(
     'meta[name="application-version"]'
   )?.content
   const summaries: Partial<Record<MobileSection, string>> = {
     connection: t(apiConfigured ? 'apiKeySaved' : 'settingsApiUnconfigured'),
     appearance: `${t(locale === 'zh-CN' ? 'settingsLocaleZhCN' : 'settingsLocaleEnUS')} · ${fontSize}%`,
+    assistant: t(model === 'deepseek-flash' ? 'modelFlashLabel' : 'modelProLabel'),
+    storage: t('localChatCount', { count: chatCount }),
     updates: version ? `v${version}` : undefined,
   }
-  return mobileGroups.map((group) => (
-    <section key={group.label} className={styles.settingsGroup}>
-      <h2>{t(group.label)}</h2>
-      <div className={styles.settingsRows}>
-        {group.items.map((item) => (
+  return (
+    <>
+      <div className={styles.themeSwitch} role="radiogroup" aria-label={t('appearanceShortcut')}>
+        {themeOptions.map((item) => (
           <button
-            key={item}
             type="button"
-            className={styles.settingsRow}
-            onClick={() => onSelect(item)}
+            key={item.value}
+            role="radio"
+            aria-checked={item.value === theme}
+            onClick={() => setThemePreference(item.value)}
           >
-            <span className={styles.settingsRowIcon}>{mobileSections[item].icon}</span>
-            <span className={styles.settingsRowText}>
-              <span>{t(mobileSections[item].label)}</span>
-              {summaries[item] ? <small>{summaries[item]}</small> : null}
-            </span>
-            <IconChevronRightOutline14 />
+            {item.icon}
+            {t(item.label)}
           </button>
         ))}
       </div>
-    </section>
-  ))
+      {mobileGroups.map((group) => (
+        <section key={group.label} className={styles.settingsGroup}>
+          <h2>{t(group.label)}</h2>
+          <div className={styles.settingsRows}>
+            {group.items.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={styles.settingsRow}
+                data-section={item}
+                onClick={() => onSelect(item)}
+              >
+                <span className={styles.settingsRowIcon}>{mobileSections[item].icon}</span>
+                <span className={styles.settingsRowText}>
+                  <span>{t(mobileSections[item].label)}</span>
+                  {summaries[item] ? <small>{summaries[item]}</small> : null}
+                </span>
+                <IconChevronRightOutline14 />
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  )
 }
 
 const SettingsContent = ({
@@ -217,11 +241,11 @@ const SettingsContent = ({
       <>
         {connection}
         {apiKeyConfirm}
-        {model}
       </>
     ),
     assistant: (
       <>
+        {model}
         <TtsVoiceSetting />
         <LocationSetting />
         <InstructionsSetting />

@@ -16,8 +16,8 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 9px;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 0.89rem;
+  font-weight: 640;
   line-height: 18px;
   color: var(--dsw-alias-label-primary);
 }
@@ -31,16 +31,16 @@
 :global([data-ds-android]) .message {
   box-sizing: border-box;
   min-width: 0;
-  padding: 8px 2px 6px;
+  padding: 4px 2px 12px;
 }
 
 :global([data-ds-android]) .message :global(.ds-assistant-message-main-content) {
-  line-height: 1.7;
+  line-height: 1.76;
 }
 
 :global([data-ds-android]) .bottom {
   left: 0;
-  padding-top: 9px;
+  padding-top: 3px;
 }
 
 :global([data-ds-android]) .actions {

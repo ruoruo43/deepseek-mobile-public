@@ -138,3 +138,31 @@
   background: transparent;
   font-weight: 650;
 }
+
+.pending {
+  margin-right: 8px;
+  font-size: 0.82rem;
+  font-style: normal;
+  color: var(--ds-app-amber, var(--dsw-alias-brand-text));
+}
+:global([data-ds-android]) .item:not(.matched) .title {
+  display: flex;
+  align-items: center;
+}
+:global([data-ds-android]) .title > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:global([data-ds-android]) .item.matched .title {
+  padding-block: 12px;
+  gap: 6px;
+}
+:global([data-ds-android]) .matched .title small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  font-size: 0.85rem;
+}

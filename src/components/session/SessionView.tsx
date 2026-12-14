@@ -4,8 +4,8 @@ import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { getVisibleMessages } from '../../services/chat/branches.js'
 import type { Session } from '../../services/chat/types.js'
-import { IconChevronDownOutline14, IconChevronRightOutline14 } from '../base/icons.js'
-import { Modal } from '../base/Modal.js'
+import { IconChevronDownOutline14 } from '../base/icons.js'
+import { ConversationIndex } from './ConversationIndex.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MessageList } from '../messages/MessageList.js'
 import { MobileHeader } from './MobileHeader.js'
@@ -25,7 +25,6 @@ export const SessionView = ({
   const isMobile = useIsMobile()
   const title = session.title || t('untitledChat')
   const messages = getVisibleMessages(session)
-  const questions = messages.filter((message) => message.role === 'user')
   const [outlineOpen, setOutlineOpen] = useState(false)
   const [jump, setJump] = useState<{ messageId: string } | null>(null)
   useEffect(() => {
@@ -45,29 +44,13 @@ export const SessionView = ({
     outlineTrigger.current?.focus({ preventScroll: true })
   }, [])
 
-  useEffect(() => {
-    if (!outlineOpen) {
-      return
-    }
-    const closeOnAndroidBack = (event: Event) => {
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      closeOutline()
-    }
-    window.addEventListener('ds-android-back', closeOnAndroidBack, true)
-    return () => window.removeEventListener('ds-android-back', closeOnAndroidBack, true)
-  }, [outlineOpen, closeOutline])
-
   return (
     <div className={styles.view}>
       {isMobile ? (
-        <MobileHeader
-          title={title}
-          onOpenOutline={questions.length > 1 ? openOutline : undefined}
-        />
+        <MobileHeader title={title} onOpenOutline={openOutline} />
       ) : (
         <div className={styles.header}>
-          {questions.length > 1 ? (
+          {messages.length ? (
             <button
               type="button"
               className={clsx(
@@ -102,32 +85,14 @@ export const SessionView = ({
         }
       />
       {outlineOpen && (
-        <Modal
-          title={t('chatOutline')}
-          closable
+        <ConversationIndex
+          messages={messages}
           onClose={closeOutline}
-          mainClassName={styles.outline}
-        >
-          <ul className={styles.questionList}>
-            {questions.map((question, index) => (
-              <li key={question.id}>
-                <button
-                  type="button"
-                  autoFocus={index === 0}
-                  onClick={() => {
-                    closeOutline()
-                    setJump({ messageId: question.id })
-                  }}
-                >
-                  <span>
-                    {question.content.trim() || question.files[0]?.name || t('untitledChat')}
-                  </span>
-                  <IconChevronRightOutline14 />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Modal>
+          onJump={(messageId) => {
+            closeOutline()
+            setJump({ messageId })
+          }}
+        />
       )}
     </div>
   )

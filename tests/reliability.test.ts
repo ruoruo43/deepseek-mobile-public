@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { parseAccountBalance } from '../src/services/api/balance.ts'
 import { requestDeadline } from '../src/services/api/deadline.ts'
 import { readServerSentEvents } from '../src/services/api/sse.ts'
-import { findHistoryHits } from '../src/services/chat/historySearch.ts'
+import { defaultTools, parseQuickTools } from '../src/services/quickTools.ts'
+import { findHistoryHits, searchConversation } from '../src/services/chat/historySearch.ts'
 import { appendBranch, getVisibleMessages, revealMessage } from '../src/services/chat/branches.ts'
 import {
   toSessionSummary,
@@ -134,4 +135,54 @@ test('preserves balance precision, account availability and currency and rejects
     null
   )
   assert.equal(parseAccountBalance({ is_available: true }), null)
+})
+
+test('per-chat search matches visible messages in order and excludes hidden content', () => {
+  const first = original.messages[0]
+  const messages = [first, ...original.messages.slice(1)]
+  assert.deepEqual(
+    searchConversation(messages, 'ＡＢＣ').map((item) => item.messageId),
+    ['a']
+  )
+  assert.equal(searchConversation(messages, 'internal').length, 0)
+  assert.equal(searchConversation(messages, 'template').length, 0)
+  assert.equal(searchConversation(messages, '   ').length, 0)
+  assert.equal(searchConversation(messages, '计划')[0].role, 'user')
+})
+
+test('home tools preserve order and invalid saved values fall back to three unique actions', () => {
+  const selection = ['ocr', 'translate', 'summary']
+  assert.deepEqual(parseQuickTools(selection), selection)
+  for (const value of [
+    null,
+    ['ocr'],
+    ['ocr', 'ocr', 'summary'],
+    ['unknown', 'translate', 'summary'],
+  ]) {
+    assert.deepEqual(parseQuickTools(value), defaultTools)
+  }
+})
+
+test('search previews stop at the paragraph and identify the matching turn', () => {
+  const question = {
+    role: 'user',
+    id: 'q2',
+    content: '准备会议纪要',
+    createdAt: 3,
+    files: [],
+  } as const
+  const answer: AssistantMessage = {
+    role: 'assistant',
+    id: 'a2',
+    createdAt: 4,
+    status: 'done',
+    prefix: false,
+    model: null,
+    blocks: [{ type: 'text', text: '第一项。预留缓冲时间。\n\n$2 \\times 3$' }],
+  }
+  const messages = [...original.messages, { ...question, files: [] }, answer]
+  const [hit] = searchConversation(messages, '预留缓冲')
+  assert.equal(hit.preview, '预留缓冲时间。')
+  assert.equal(hit.turn, 2)
+  assert.equal(searchConversation(messages, 'times')[0].preview, '2 × 3')
 })

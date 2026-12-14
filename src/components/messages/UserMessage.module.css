@@ -118,3 +118,19 @@
   gap: 8px;
   margin: 6px 10px 10px;
 }
+
+:global([data-ds-android]) .bottom {
+  height: 40px;
+  margin-top: 2px;
+}
+:global([data-ds-android]) .actions {
+  gap: 0;
+  margin-inline-end: -7px;
+}
+:global([data-ds-android]) .actions button {
+  min-width: 44px;
+  min-height: 44px;
+}
+:global([data-ds-android]) .container {
+  padding-bottom: 12px;
+}

@@ -1,0 +1,52 @@
+.editor {
+  --modal-title-size: 1.16rem;
+  --modal-title-weight: 650;
+  flex: 1;
+  width: 100%;
+  max-width: 740px;
+  height: min(100dvh, 860px);
+  max-height: 100%;
+  padding: 20px max(18px, var(--ds-app-gutter)) calc(14px + env(safe-area-inset-bottom));
+  border-radius: 24px;
+}
+
+.editor .main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.main textarea {
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  caret-color: var(--dsw-alias-brand-text);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  outline: none;
+  padding: 10px 0;
+  font: 400 1.05rem/1.82 var(--dsw-font-family);
+  resize: none;
+  overscroll-behavior: contain;
+}
+
+.editor .main textarea:focus-visible {
+  outline: none;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 14px;
+  color: var(--dsw-alias-label-secondary);
+}
+.footer button {
+  min-width: 92px;
+  min-height: 44px;
+}
+@media (max-width: 767px) {
+  .editor {
+    border-radius: 0;
+  }
+}

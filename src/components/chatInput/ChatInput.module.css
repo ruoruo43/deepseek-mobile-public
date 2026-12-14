@@ -372,9 +372,9 @@
 }
 
 :global([data-ds-android]) .wrapper {
-  --input-padding-top: 13px;
+  --input-padding-top: 14px;
   border-color: var(--ds-app-line);
-  border-radius: 24px;
+  border-radius: 25px;
   background: var(--ds-app-panel);
   box-shadow: var(--ds-app-shadow);
   transition: border-color 140ms ease;
@@ -400,7 +400,7 @@
 :global([data-ds-android]) .functionRow {
   gap: 4px;
   margin: 0;
-  padding: 0 7px 4px;
+  padding: 0 8px 5px;
 }
 
 :global([data-ds-android]) .toggles {
@@ -421,10 +421,11 @@
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  min-height: 28px;
+  min-height: 29px;
   gap: 5px;
   padding: 1px 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 1px solid transparent;
+  background: var(--ds-app-soft);
   border-radius: 20px;
   transition:
     color 120ms,
@@ -544,4 +545,27 @@
   :global([data-ds-android]) .textareaWrapper {
     min-height: 46px;
   }
+}
+
+:global([data-ds-android]) .canExpand :is(.textarea, .mirror) {
+  padding-inline-end: 47px;
+}
+:global([data-ds-android]) .textareaWrapper .expand {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  color: var(--dsw-alias-label-secondary);
+}
+.expand svg {
+  width: 17px;
+  height: 17px;
+}
+:global([data-ds-android]) .mirror {
+  max-height: clamp(72px, 20dvh, 168px);
+}
+:global([data-ds-android]) .wrapper:focus-within {
+  box-shadow: 0 3px 18px rgb(17 96 198 / 9%);
+}
+:global([data-ds-android]) .textarea::placeholder {
+  color: var(--dsw-alias-label-tertiary);
 }

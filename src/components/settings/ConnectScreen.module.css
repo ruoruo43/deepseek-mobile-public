@@ -6,7 +6,7 @@
   height: 100dvh;
   overflow: auto;
   padding: 0 clamp(18px, 7vw, 40px) env(safe-area-inset-bottom);
-  background: var(--ds-app-canvas);
+  background: var(--ds-app-wash);
   color: var(--dsw-alias-label-primary);
 }
 
@@ -27,12 +27,11 @@
 }
 
 .identity .mark {
-  width: 90px;
-  height: 90px;
+  width: clamp(152px, min(61vw, 30dvh), 262px);
 }
 
 .identity h1 {
-  margin: 6px 0 10px;
+  margin: 13px 0 7px;
   font-size: clamp(26px, 7.2vw, 32px);
   font-weight: 670;
   line-height: 1.25;
@@ -80,11 +79,40 @@
   font: inherit;
   font-size: 1rem;
   color: inherit;
-  background: var(--dsw-specific-login-input);
-  border: 1px solid transparent;
+  padding-right: 50px;
+  background: var(--ds-app-panel);
+  box-shadow: 0 2px 12px rgb(25 70 113 / 4%);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 16px;
 }
 
+.keyField {
+  position: relative;
+}
+.keyField button {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+.keyField button:disabled {
+  opacity: 0.58;
+}
+.keyField button svg {
+  width: 20px;
+  height: 20px;
+}
+.fields input[aria-invalid='true'] {
+  border-color: var(--dsw-alias-state-error-primary);
+}
 .fields input:focus {
   outline: none;
   border-color: var(--ds-app-accent);
@@ -97,7 +125,7 @@
 
 .fields button {
   min-height: 50px;
-  border-radius: 16px;
+  border-radius: 17px;
   font-size: 1rem;
 }
 
@@ -159,8 +187,7 @@
   }
 
   .identity .mark {
-    width: 48px;
-    height: 48px;
+    width: 82px;
   }
 
   .identity h1 {

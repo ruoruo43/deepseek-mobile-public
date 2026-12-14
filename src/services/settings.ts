@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { defaultTools, parseQuickTools, type QuickTool } from './quickTools.js'
 import type { TtsVoice } from './api/speech.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 import {
@@ -27,6 +28,7 @@ type Settings = {
   model: ChatModel
   instructions: string
   pinnedSessionIds: string[]
+  homeTools: QuickTool[]
   locale: Locale
   themePreference: ThemePreference
   fontSize: FontSize
@@ -44,6 +46,7 @@ const KEYS = {
   modelCatalog: 'ds-mobile:model-catalog',
   instructions: 'ds-mobile:instructions',
   pinnedSessions: 'ds-mobile:pinned-sessions',
+  homeTools: 'ds-mobile:home-tools',
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
@@ -116,6 +119,14 @@ const savedFontSize = () => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
+const readHomeTools = (): QuickTool[] => {
+  try {
+    return parseQuickTools(JSON.parse(read(KEYS.homeTools) ?? 'null'))
+  } catch {
+    return defaultTools
+  }
+}
+
 const initialPins = (): string[] => {
   try {
     const saved: unknown = JSON.parse(read(KEYS.pinnedSessions) ?? '[]')
@@ -147,6 +158,7 @@ export const useSettings = create<Settings>(() => ({
   model: initialCatalog.find(({ id }) => id === preferredModel)?.id ?? initialCatalog[0].id,
   instructions: (read(KEYS.instructions) ?? '').slice(0, instructionLimit),
   pinnedSessionIds: initialPins(),
+  homeTools: readHomeTools(),
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
@@ -157,6 +169,12 @@ export const useSettings = create<Settings>(() => ({
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
 }))
+
+export const setHomeTools = (tools: QuickTool[]) => {
+  const homeTools = parseQuickTools(tools)
+  write(KEYS.homeTools, JSON.stringify(homeTools))
+  useSettings.setState({ homeTools })
+}
 
 export const setLocale = (locale: Locale) => {
   write(KEYS.locale, locale)

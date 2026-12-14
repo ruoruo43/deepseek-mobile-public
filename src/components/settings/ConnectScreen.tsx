@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
-import { BrandMark } from '../base/BrandMark.js'
+import { SeaMark } from '../base/SeaMark.js'
+import { EyeIcon } from '../base/SurfaceIcons.js'
 import { IconBrowseOutline16, IconRefreshOutline16 } from '../base/icons.js'
 import { Modal } from '../base/Modal.js'
 import { Toast } from '../base/Toast.js'
@@ -13,8 +14,17 @@ import styles from './ConnectScreen.module.css'
 export function ConnectScreen() {
   const t = useTranslate()
   const form = useApiKeyForm()
+  const [showKey, setShowKey] = useState(false)
+  useEffect(() => {
+    const conceal = () => setShowKey(false)
+    document.addEventListener('visibilitychange', conceal)
+    return () => document.removeEventListener('visibilitychange', conceal)
+  }, [])
   const [tool, setTool] = useState<'imageText' | 'updates' | null>(null)
   useEffect(() => {
+    if (tool) {
+      setShowKey(false)
+    }
     if (!tool) {
       return
     }
@@ -32,11 +42,14 @@ export function ConnectScreen() {
         className={styles.card}
         onSubmit={(event) => {
           event.preventDefault()
+          setShowKey(false)
           void form.submit()
         }}
       >
         <header className={styles.identity}>
-          <BrandMark className={styles.mark} />
+          <div className={styles.mark}>
+            <SeaMark />
+          </div>
           <div>
             <h1>{t('appName')}</h1>
             <p className={styles.description}>{t('mobileConnectIntro')}</p>
@@ -49,20 +62,39 @@ export function ConnectScreen() {
               {t('mobileGetKey')}
             </a>
           </div>
-          <input
-            id="connect-key"
-            type="password"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={512}
-            placeholder={t('apiKeyPlaceholder')}
-            value={form.value}
-            onChange={(event) => form.setValue(event.target.value)}
-            disabled={form.verifying}
-          />
+          <div className={styles.keyField}>
+            <input
+              id="connect-key"
+              type={showKey ? 'text' : 'password'}
+              aria-invalid={Boolean(form.error)}
+              aria-describedby={form.error ? 'connect-error' : undefined}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={512}
+              placeholder={t('apiKeyPlaceholder')}
+              value={form.value}
+              onChange={(event) => {
+                const next = event.target.value
+                if (!next) {
+                  setShowKey(false)
+                }
+                form.setValue(next)
+              }}
+              disabled={form.verifying}
+            />
+            <button
+              type="button"
+              aria-label={t(showKey ? 'hideInputKey' : 'showInputKey')}
+              disabled={form.verifying || !form.value}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setShowKey(!showKey)}
+            >
+              <EyeIcon hidden={!showKey} />
+            </button>
+          </div>
           {form.error ? (
-            <p className={styles.error} role="alert">
+            <p id="connect-error" className={styles.error} role="alert">
               {form.error}
             </p>
           ) : null}

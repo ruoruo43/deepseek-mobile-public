@@ -9,6 +9,8 @@ declare const styles: {
   readonly "spin": string;
   readonly "failed": string;
   readonly "textareaWrapper": string;
+  readonly "expand": string;
+  readonly "canExpand": string;
   readonly "textarea": string;
   readonly "mirror": string;
   readonly "functionRow": string;

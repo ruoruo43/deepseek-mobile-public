@@ -33,14 +33,35 @@ export const Modal = ({
 }) => {
   const t = useTranslate()
   const titleId = useId()
+  const dialog = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   useEffect(() => {
     const token = {}
     openModals.push(token)
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && openModals.at(-1) === token) {
+      if (openModals.at(-1) !== token || event.defaultPrevented) {
+        return
+      }
+      if (event.key === 'Escape') {
         onCloseRef.current()
+      } else if (event.key === 'Tab' && dialog.current) {
+        const targets = Array.from(
+          dialog.current.querySelectorAll<HTMLElement>(
+            'button:enabled, input:enabled, textarea:enabled, a[href], summary, [tabindex="0"]'
+          )
+        ).filter((element) => element.getClientRects().length > 0)
+        if (!targets.length) {
+          return
+        }
+        const first = targets[0]
+        const last = targets[targets.length - 1]
+        const outside = !dialog.current.contains(document.activeElement)
+        if (outside || document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault()
+          const next = event.shiftKey ? last : first
+          next.focus()
+        }
       }
     }
     document.addEventListener('keydown', onKeyDown)
@@ -56,6 +77,7 @@ export const Modal = ({
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
+        ref={dialog}
         className={clsx(styles.content, className)}
         role="dialog"
         aria-modal="true"

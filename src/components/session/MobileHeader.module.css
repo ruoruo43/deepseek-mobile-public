@@ -47,7 +47,7 @@
 }
 
 :global([data-ds-android]) .header {
-  height: 56px;
+  height: 58px;
   gap: 8px;
   padding: 4px max(6px, calc(var(--ds-app-gutter) - 6px));
   background: var(--ds-app-canvas);
@@ -67,14 +67,14 @@
 :global([data-ds-android]) :is(.models, .homeModel) > button {
   min-height: 44px;
   min-width: 0;
-  padding-inline: 10px 30px;
+  padding-inline: 6px;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font-size: 0.98rem;
 }
 
 :global([data-ds-android]) .homeModel > button {
-  font-size: 1.13rem;
+  font-size: clamp(1rem, 4.8vw, 1.19rem);
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
 }
@@ -99,5 +99,16 @@
   :global([data-ds-android]) .models > button {
     padding-inline-start: 5px;
     font-size: 0.875rem;
+  }
+}
+
+:global([data-ds-android]) :global([data-home]) .header {
+  background: transparent;
+}
+
+@media (max-width: 330px) {
+  :global([data-ds-android]) .homeModel > button {
+    padding-inline: 0;
+    font-size: 0.97rem;
   }
 }

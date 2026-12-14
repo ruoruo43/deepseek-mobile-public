@@ -34,6 +34,9 @@ const STICKY_THRESHOLD = 40
 const SHOW_LATEST_THRESHOLD = 120
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
+// 只随已加载的会话保留阅读位置。删除、导入替换和缓存淘汰后旧锚点自动失效。
+const readingPlaces = new WeakMap<Message, { top: number; width: number }>()
+
 export const MessageList = ({
   session,
   messages,
@@ -69,7 +72,9 @@ export const MessageList = ({
   if (versions !== previousVersions) {
     setPreviousVersions(versions)
   }
+  const firstMessage = messages[0]
   const lastMessageId = messages.at(-1)?.id
+  const restoreOnOpen = useRef(true)
   const updateLatestButton = useCallback(() => {
     const el = scrollRef.current
     if (mobileLatest && el) {
@@ -107,10 +112,35 @@ export const MessageList = ({
     return () => observer.disconnect()
   }, [isMobile, scrollToBottom])
 
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current
+    if (!scroll || !firstMessage) {
+      return
+    }
+    return () => {
+      if (stickyRef.current) {
+        readingPlaces.delete(firstMessage)
+      } else {
+        readingPlaces.set(firstMessage, { top: scrollTopRef.current, width: scroll.clientWidth })
+      }
+    }
+  }, [firstMessage, isMobile])
+
   // 切换版本后将选择器留在原位置，避免回答长短变化导致操作区跳出视口。
   useLayoutEffect(() => {
     const anchor = restoreScrollRef.current
     const scroll = scrollRef.current
+    if (restoreOnOpen.current && scroll) {
+      restoreOnOpen.current = false
+      const place = firstMessage && readingPlaces.get(firstMessage)
+      if (place && place.width === scroll.clientWidth) {
+        stickyRef.current = false
+        scroll.scrollTop = place.top
+        scrollTopRef.current = scroll.scrollTop
+        updateLatestButton()
+        return
+      }
+    }
     if (anchor && scroll) {
       const switcher = scroll.querySelector<HTMLElement>(
         `[data-message-version="${CSS.escape(anchor.messageId)}"]`
@@ -124,7 +154,7 @@ export const MessageList = ({
     }
     stickyRef.current = true
     scrollToBottom()
-  }, [session.id, lastMessageId, scrollToBottom, updateLatestButton])
+  }, [session.id, firstMessage, lastMessageId, scrollToBottom, updateLatestButton])
 
   useEffect(closeSearchPanel, [session.id, lastMessageId])
 

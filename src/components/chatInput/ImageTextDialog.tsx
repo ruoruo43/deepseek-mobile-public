@@ -3,7 +3,7 @@ import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { recognizeAndroidImage } from '../../services/android.js'
 import { copyText } from '../../utils/clipboard.js'
 import { Button } from '../base/Button.js'
-import { Modal } from '../base/Modal.js'
+import { ActionSheet } from '../base/ActionSheet.js'
 import { showToast } from '../base/toastState.js'
 import styles from './ImageTextDialog.module.css'
 
@@ -48,10 +48,8 @@ export function ImageTextDialog({
   }
 
   return (
-    <Modal
+    <ActionSheet
       title={t('imageTextTool')}
-      className={styles.dialog}
-      closable
       onClose={onClose}
       footer={
         <div className={styles.actions}>
@@ -112,6 +110,6 @@ export function ImageTextDialog({
       ) : !busy && !error ? (
         <p className={styles.note}>{t('imageTextOnDevice')}</p>
       ) : null}
-    </Modal>
+    </ActionSheet>
   )
 }

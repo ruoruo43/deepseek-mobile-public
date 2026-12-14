@@ -606,6 +606,60 @@ async function testBackupRestore() {
   console.log('PASS: real ZIP restored pinned session, bookmark and original answer after removal')
 }
 
+async function testPhoneTools(restore) {
+  const tray = '[aria-label="快捷提问"]'
+  const panel = '[role="dialog"]'
+  const panelButton = panel + ' button'
+  await until(() => find(tray), 'quick tools')
+  if (restore) {
+    assert(await clickLabel('^中英互译$', tray + ' button'))
+    assert(await evaluate(() => document.querySelector('main textarea').value.includes('译成中文')))
+    assert.equal(stubRequests.length, 0)
+    console.log('PASS: chosen shortcuts restored after restarting the app')
+    return
+  }
+  assert(await clickLabel('^选择对话模型$'))
+  await until(() => find('[role="listbox"]'), 'model sheet')
+  await snapshot('模型选择')
+  await back()
+  assert(await clickLabel('^更多工具$'))
+  await until(() => find(panel), 'more tools sheet')
+  await snapshot('全部工具')
+  assert(await clickLabel('^自定义首页$', panelButton))
+  assert(await clickLabel('^解释概念$', panelButton))
+  assert.equal(await clickLabel('^完成$', panelButton), false)
+  assert(await clickLabel('^中英互译$', panelButton))
+  await snapshot('工具排序')
+  assert(await clickLabel('^完成$', panelButton))
+  assert(await clickLabel('^中英互译$', tray + ' button'))
+  await until(() => find('[aria-label="展开输入"]'), 'expand composer')
+  assert(await clickLabel('^展开输入$'))
+  const body =
+    '请帮我检查这份行程，尽量减少绕路。\n\n周六上午去海边，下午参观博物馆。\n周日上午逛老街，下午四点返程。'
+  assert(await type(panel + ' textarea', body))
+  await snapshot('编辑草稿')
+  await back()
+  assert.equal(await find(panel), false)
+  assert.equal(await evaluate(() => document.querySelector('main textarea').value), body)
+  assert.equal(stubRequests.length, 0)
+  assert(await clickLabel('^展开输入$'))
+  assert(await clickLabel('^完成$', panelButton))
+  assert.equal(await evaluate(() => document.querySelector('main textarea').value), body)
+  assert(await type('main textarea', ''))
+  assert(await clickLabel('^设置$'))
+  assert(await clickLabel('^深色$', '[role="radiogroup"] button'))
+  await until(() => find('body[data-ds-dark-theme]'), 'dark setting')
+  await back()
+  await snapshot('深色首页')
+  assert(await clickLabel('^设置$'))
+  assert(await clickLabel('^跟随系统$', '[role="radiogroup"] button'))
+  await back()
+  assert.equal(stubRequests.length, 0)
+  console.log(
+    'PASS: model chooser, customized shortcuts, unsent full-screen draft, theme switching'
+  )
+}
+
 async function testChatExtras() {
   await until(() => find('textarea'), 'chat restored')
   assert(await clickLabel('^打开边栏$'))
@@ -678,6 +732,24 @@ async function testChatExtras() {
   assert(await visibleText(prompts[0]))
   assert(await visibleText(prompts[1]))
   await snapshot('提问目录')
+  const input = '[role="dialog"] input[type="search"]'
+  assert(await type(input, reasoningFixture))
+  await until(() => visibleText('这段对话里没有匹配的内容'), 'hidden reasoning excluded')
+  assert(await type(input, '预留缓冲'))
+  await until(
+    () => evaluate(() => document.querySelectorAll('[role="dialog"] mark').length === 2),
+    'both matching answers'
+  )
+  await snapshot('对话内搜索')
+  assert(await click('[role="dialog"] button small mark'))
+  await until(async () => !(await find('[role="dialog"]')), 'search panel dismissed')
+  assert(
+    await evaluate(() => {
+      const box = document.querySelector('[data-answer-id]').getBoundingClientRect()
+      return box.top >= 0 && box.top < innerHeight / 2
+    })
+  )
+  assert(await clickLabel('^提问目录$'))
   await back()
   assert.equal(await find('[role="dialog"]'), false)
   assert(await clickLabel('^提问目录$'))
@@ -692,6 +764,22 @@ async function testChatExtras() {
     'scroll to the first question'
   )
   await snapshot('跳转到提问')
+  const firstTop = () =>
+    evaluate(() => document.querySelector('[data-question-id]').getBoundingClientRect().top)
+  const topBefore = await firstTop()
+  assert(await type('main textarea', '暂存一条还未发出的提问'))
+  assert(await clickLabel('^打开边栏$'))
+  await until(() => sidebarText('草稿'), 'unsent draft marker')
+  await back()
+  assert(await clickLabel('^开启新对话$'))
+  await until(() => clickLabel('^继续上次对话$'), 'resume recent chat')
+  await until(() => find('[data-question-id]'), 'original conversation')
+  assert.equal(
+    await evaluate(() => document.querySelector('main textarea').value),
+    '暂存一条还未发出的提问'
+  )
+  assert(Math.abs((await firstTop()) - topBefore) < 12, 'reading position after returning')
+  assert(await type('main textarea', ''))
 
   await until(() => find('button[aria-label="回到最新"]'), 'return to latest button')
   assert(
@@ -826,6 +914,8 @@ try {
     await testLivePackageDownload()
   } else if (mode === 'reader' || mode === 'reader-restore') {
     await testSavedAnswer(mode === 'reader-restore')
+  } else if (mode === 'phone-tools' || mode === 'tools-restore') {
+    await testPhoneTools(mode === 'tools-restore')
   } else if (mode === 'chat-extras') {
     await testChatExtras()
   } else if (mode === 'typography' || mode === 'typography-restore') {
@@ -902,6 +992,10 @@ try {
     assert(await clickLabel('^关闭$', '[role="dialog"] button'))
     await until(() => find('#connect-key'), 'first-run key form after closing updates')
     assert(await type('#connect-key', 'qa-key-invalid'))
+    assert(await clickLabel('^显示密钥$'))
+    assert(await find('#connect-key[type="text"]'))
+    assert(await clickLabel('^隐藏密钥$'))
+    assert(await find('#connect-key[type="password"]'))
     assert(await click('form button[type="submit"]'))
     await until(() => find('[role="alert"]'), 'invalid-credential feedback')
     assert(await type('#connect-key', fakeKey))

@@ -1,11 +1,10 @@
 import clsx from 'clsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
   IconBookmark,
   IconCloseOutline16,
   IconPanelLeftOutline16,
-  IconSearchOutline16,
   IconSettingsOutline16,
   NewChatIcon,
 } from '../base/icons.js'
@@ -16,6 +15,7 @@ import { matchesHistory } from '../../services/mobileTools.js'
 import { groupSessions } from '../../services/chat/sessionGroups.js'
 import { newChat, removeSession, useChatStore } from '../../services/chat/store.js'
 import type { SessionSummary } from '../../services/chat/types.js'
+import { SearchField } from '../base/SearchField.js'
 import { Button } from '../base/Button.js'
 import { BrandMark } from '../base/BrandMark.js'
 import { androidApp } from '../../services/android.js'
@@ -31,7 +31,6 @@ import styles from './Sider.module.css'
 export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const t = useTranslate()
   const androidDrawer = mobile && androidApp
-  const searchInput = useRef<HTMLInputElement>(null)
   const sessions = useChatStore((state) => state.sessions)
   const activeId = useChatStore((state) => state.activeId)
   const pinnedIds = useSettings((state) => state.pinnedSessionIds)
@@ -146,36 +145,14 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         </div>
         <IconButton
           size={androidDrawer ? 'xl' : 'm'}
-          icon={<IconPanelLeftOutline16 />}
+          icon={androidDrawer ? <IconCloseOutline16 /> : <IconPanelLeftOutline16 />}
           tooltip={t('collapseSiderbarButton')}
           tooltipPlacement="bottom"
           onClick={() => (mobile ? closeMobileSider() : setSiderCollapsed(true))}
         />
       </div>
       {androidDrawer ? null : newChatButton}
-      <div className={styles.chatSearch}>
-        <IconSearchOutline16 />
-        <input
-          ref={searchInput}
-          type="search"
-          aria-label={t('searchChats')}
-          placeholder={t('searchChats')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        {androidDrawer && search ? (
-          <IconButton
-            className={styles.clearSearch}
-            size="xl"
-            icon={<IconCloseOutline16 />}
-            aria-label={t('clearChatSearch')}
-            onClick={() => {
-              setSearch('')
-              searchInput.current?.focus({ preventScroll: true })
-            }}
-          />
-        ) : null}
-      </div>
+      <SearchField label={t('searchChats')} value={search} onChange={setSearch} />
       {androidApp ? (
         <div className={styles.filters} role="group" aria-label={t('conversationHistory')}>
           <button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)}>

@@ -652,7 +652,7 @@
   .settingsRow + .settingsRow::before {
     content: '';
     position: absolute;
-    inset: 0 15px auto 52px;
+    inset: 0 15px auto 62px;
     height: 1px;
     background: var(--ds-app-line);
     transform: scaleY(0.5);
@@ -666,14 +666,16 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-    color: var(--dsw-alias-label-primary);
+    width: 35px;
+    height: 35px;
+    border-radius: 12px;
+    color: var(--dsw-alias-brand-text);
+    background: var(--ds-app-accent-soft);
   }
 
   .settingsRowIcon svg {
-    width: 21px;
-    height: 21px;
+    width: 19px;
+    height: 19px;
   }
 
   .settingsRowText {
@@ -782,5 +784,58 @@
 
   .mobileDialog .apiKeySaved button {
     min-width: 44px;
+  }
+}
+
+.themeSwitch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex-shrink: 0;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 5px;
+  border-radius: 19px;
+  background: var(--ds-app-panel);
+}
+.themeSwitch button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 6px 3px;
+  border: none;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: 500 0.9rem/1.3 var(--dsw-font-family);
+  cursor: pointer;
+}
+.themeSwitch svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.themeSwitch button[aria-checked='true'] {
+  color: var(--dsw-alias-brand-text);
+  background: var(--ds-app-accent-soft);
+  font-weight: 600;
+}
+.settingsRow[data-section='appearance'] .settingsRowIcon {
+  color: var(--ds-app-amber);
+}
+.settingsRow[data-section='assistant'] .settingsRowIcon {
+  color: var(--ds-app-violet);
+}
+.settingsRow[data-section='storage'] .settingsRowIcon {
+  color: var(--ds-app-jade);
+}
+.settingsRow .settingsRowIcon {
+  background-color: color-mix(in srgb, currentColor 10%, var(--ds-app-panel));
+}
+@media (max-width: 340px) {
+  .themeSwitch button {
+    flex-direction: column;
+    font-size: 0.8rem;
   }
 }

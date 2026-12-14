@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   IconCloseOutline16,
   IconGlobeLanguageOutline14,
@@ -10,6 +10,7 @@ import {
 import { canAttachImages, setSearch, setThinking, useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { androidApp } from '../../services/android.js'
+import { getVisibleMessages } from '../../services/chat/branches.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
   addDraftFiles,
@@ -29,6 +30,8 @@ import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { isImage, resolveMimeType, useUploads } from '../../services/attachments.js'
+import { ExpandIcon } from '../base/SurfaceIcons.js'
+import { DraftEditor, type Cursor } from './DraftEditor.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { AttachmentPicker } from './AttachmentPicker.js'
 import { useVoiceInput } from './useVoiceInput.js'
@@ -59,6 +62,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const flash = useSettings((state) => state.model === 'deepseek-flash')
   const fontSize = useSettings((state) => state.fontSize)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [editor, setEditor] = useState<Cursor | null>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -148,6 +152,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       useChatStore.subscribe((state, previous) => {
         if (state.importingHistory && !previous.importingHistory) {
           cancelVoice()
+          setEditor(null)
         }
       }),
     [cancelVoice]
@@ -158,6 +163,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   // 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
   const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
+  const expandable = androidApp && voice.status === 'idle' && text.length > 0
   const showSend = !androidApp || streaming || text.trim().length > 0 || attachments.length > 0
   const attachmentPicker = (
     <AttachmentPicker
@@ -177,6 +183,20 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       !prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)
     ) {
       return
+    }
+    // 切换模型后先检查已有图片，保留草稿和原来的分支。
+    if (!canAttachImages()) {
+      const current = sessionId ? useChatStore.getState().sessionCache[sessionId] : null
+      const hasImage =
+        getDraft(sessionId).attachments.some((attachment) => attachment.isImage) ||
+        (current &&
+          getVisibleMessages(current).some(
+            (message) => message.role === 'user' && message.files.some((file) => file.isImage)
+          ))
+      if (hasImage) {
+        showToast({ key: 'imageRequiresFlash', type: 'error' })
+        return
+      }
     }
     // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
     if (!ensureApiKey() || !sendMessage(sessionId)) {
@@ -212,7 +232,20 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       ) : null}
       <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
-      <div className={styles.textareaWrapper}>
+      {editor && !importingHistory ? (
+        <DraftEditor
+          text={text}
+          cursor={editor}
+          setText={setText}
+          onClose={(selection) => {
+            setEditor(null)
+            requestAnimationFrame(() => {
+              textareaRef.current?.setSelectionRange(selection.start, selection.end)
+            })
+          }}
+        />
+      ) : null}
+      <div className={clsx(styles.textareaWrapper, expandable && styles.canExpand)}>
         <textarea
           ref={textareaRef}
           className={clsx(styles.textarea, recording && isMobile && styles.textareaHidden)}
@@ -252,6 +285,23 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
         />
+        {expandable ? (
+          <IconButton
+            size="xl"
+            className={styles.expand}
+            aria-label={t('editDraft')}
+            aria-haspopup="dialog"
+            icon={<ExpandIcon />}
+            disabled={importingHistory}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const field = textareaRef.current
+              if (field) {
+                setEditor({ start: field.selectionStart, end: field.selectionEnd })
+              }
+            }}
+          />
+        ) : null}
         {recording && isMobile ? <Spectrum getAnalyser={voice.getAnalyser} /> : null}
         <div className={styles.mirror} aria-hidden>
           {`${text}\n`}

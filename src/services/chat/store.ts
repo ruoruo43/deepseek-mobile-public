@@ -85,6 +85,7 @@ type ChatState = {
   sessionSaveErrors: Record<string, boolean>
   /** null 表示新对话（欢迎页） */
   activeId: string | null
+  previousId?: string
   messageTarget?: { sessionId: string; messageId: string }
   /** 正在生成回复的会话 */
   streaming: Record<string, AbortController>
@@ -457,6 +458,7 @@ export const replaceHistory = async (
       sessionLoadErrors: {},
       sessionSaveErrors: {},
       activeId: null,
+      previousId: undefined,
       messageTarget: undefined,
     })
     return summaries.length
@@ -475,7 +477,11 @@ export const replaceHistory = async (
 
 export const newChat = () => {
   if (!get().importingHistory) {
-    set({ activeId: null, messageTarget: undefined })
+    set((state) => ({
+      activeId: null,
+      previousId: state.activeId ?? state.previousId,
+      messageTarget: undefined,
+    }))
     trimSessionCache()
   }
 }
@@ -600,6 +606,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
         Object.entries(state.sessionSaveErrors).filter(([key]) => key !== id)
       ),
       activeId: state.activeId === id ? null : state.activeId,
+      previousId: state.previousId === id ? undefined : state.previousId,
       messageTarget: state.messageTarget?.sessionId === id ? undefined : state.messageTarget,
     }))
     return true

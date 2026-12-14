@@ -1,9 +1,9 @@
 declare const styles: {
   readonly "androidWelcome": string;
   readonly "promptArea": string;
-  readonly "dolphin": string;
-  readonly "welcomeMark": string;
-  readonly "shortcuts": string;
+  readonly "illustration": string;
+  readonly "intro": string;
+  readonly "resume": string;
   readonly "container": string;
   readonly "welcome": string;
   readonly "greeting": string;

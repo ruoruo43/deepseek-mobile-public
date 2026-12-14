@@ -18,24 +18,12 @@ import { togglePinnedSession } from '../../services/mobileTools.js'
 import { setPinnedSessionIds, useSettings } from '../../services/settings.js'
 import type { HistoryHit } from '../../services/chat/historySearch.js'
 import type { SessionSummary } from '../../services/chat/types.js'
+import { MatchPreview } from '../base/SearchField.js'
+import { useDrafts } from '../../services/chat/drafts.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './SessionItem.module.css'
-
-const MatchPreview = ({ match: { preview, highlight } }: { match: HistoryHit }) => {
-  const offset = highlight ? preview.indexOf(highlight) : -1
-  if (!highlight || offset < 0) {
-    return <small>{preview}</small>
-  }
-  return (
-    <small>
-      {preview.slice(0, offset)}
-      <mark>{highlight}</mark>
-      {preview.slice(offset + highlight.length)}
-    </small>
-  )
-}
 
 export const SessionItem = memo(function SessionItem({
   session,
@@ -53,6 +41,10 @@ export const SessionItem = memo(function SessionItem({
   onDelete: () => void
 }) {
   const t = useTranslate()
+  const hasDraft = useDrafts((state) => {
+    const draft = state.drafts.get(session.id)
+    return !!(draft?.text.trim() || draft?.attachments.length || draft?.quote)
+  })
   const [editing, setEditing] = useState(false)
   const displayTitle = session.title || t('untitledChat')
 
@@ -102,7 +94,10 @@ export const SessionItem = memo(function SessionItem({
           closeMobileSider()
         }}
       >
-        <span>{displayTitle}</span>
+        <span>
+          {hasDraft && !match ? <em className={styles.pending}>{t('unfinishedDraft')}</em> : null}
+          {displayTitle}
+        </span>
         {match ? <MatchPreview match={match} /> : null}
       </button>
       {savedOnly ? null : (

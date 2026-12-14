@@ -1,0 +1,6 @@
+.sea {
+  width: 100%;
+  aspect-ratio: 2.2;
+  background: url('../../assets/dolphin-surf.png') no-repeat center / contain;
+  pointer-events: none;
+}

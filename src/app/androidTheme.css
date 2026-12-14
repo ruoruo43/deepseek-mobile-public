@@ -65,11 +65,21 @@
 [data-ds-android] body {
   --ds-app-canvas: #fff;
   --ds-app-panel: #fff;
-  --ds-app-line: #e6eaf0;
-  --ds-app-soft: #f5f6f9;
-  --ds-app-accent: #2766e8;
-  --ds-app-accent-soft: #ebf2ff;
-  --ds-app-tint: #dce9ff;
+  --ds-app-line: #e3e9f1;
+  --ds-app-soft: #f3f6fa;
+  --ds-app-accent: #1267dc;
+  --ds-app-accent-soft: #e8f3ff;
+  --ds-app-tint: #cfe6ff;
+  --ds-app-jade: #087a6b;
+  --ds-app-amber: #aa5a0c;
+  --ds-app-violet: #7250bb;
+  --ds-app-sky: #eff8ff;
+  --ds-app-wash: linear-gradient(
+    180deg,
+    var(--ds-app-canvas),
+    var(--ds-app-sky) 27%,
+    var(--ds-app-canvas) 69%
+  );
   --ds-app-gutter: clamp(10px, 3.8vw, 22px);
   --ds-app-shadow: 0 6px 22px rgb(27 52 91 / 8%), 0 1px 4px rgb(27 52 91 / 4%);
   --dsw-alias-bg-base: var(--ds-app-canvas);
@@ -80,16 +90,16 @@
   --dsw-alias-border-l2: #dce2ea;
   --dsw-alias-border-l3: #bbc5d2;
   --dsw-alias-brand-primary: var(--ds-app-accent);
-  --dsw-alias-brand-text: #215ed7;
+  --dsw-alias-brand-text: #155fca;
   --dsw-alias-brand-primary-invert: #154db7;
-  --dsw-alias-button-primary-fill: #2462df;
+  --dsw-alias-button-primary-fill: #1467da;
   --dsw-alias-button-primary-hover: #1a50c1;
   --dsw-alias-button-ghost-active-fill: var(--ds-app-accent-soft);
   --dsw-alias-button-ghost-active-border: #c9dcfe;
-  --dsw-alias-label-primary: #19202d;
+  --dsw-alias-label-primary: #17263a;
   --dsw-alias-label-secondary: #535e70;
   --dsw-alias-label-tertiary: #687386;
-  --dsw-specific-bubble: #eaf2ff;
+  --dsw-specific-bubble: #e6f2ff;
   --dsw-specific-input-major: var(--ds-app-panel);
   --dsw-specific-login-input: var(--ds-app-soft);
   --dsw-specific-selector: var(--ds-app-soft);
@@ -99,10 +109,14 @@
 }
 
 [data-ds-android] body[data-ds-dark-theme] {
-  --ds-app-canvas: #111318;
-  --ds-app-panel: #1d2028;
+  --ds-app-canvas: #10161e;
+  --ds-app-sky: #12263a;
+  --ds-app-jade: #69d5ba;
+  --ds-app-amber: #ffc073;
+  --ds-app-violet: #cbb2ff;
+  --ds-app-panel: #1a2430;
   --ds-app-line: #303640;
-  --ds-app-soft: #171a21;
+  --ds-app-soft: #151e29;
   --ds-app-accent: #8bb6ff;
   --ds-app-accent-soft: #233858;
   --ds-app-tint: #2e4773;

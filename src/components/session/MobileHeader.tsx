@@ -48,7 +48,7 @@ export const MobileHeader = ({
         <div className={styles.title}>{title ?? t('appName')}</div>
       )}
       <div className={androidApp && title === undefined ? styles.homeModel : styles.models}>
-        <ModelSelect />
+        <ModelSelect fullName={title === undefined} />
       </div>
       {title !== undefined ? (
         <IconButton
